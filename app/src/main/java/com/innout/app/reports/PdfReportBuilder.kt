@@ -141,17 +141,19 @@ object PdfReportBuilder {
         }
 
         // Category breakdown
-        if (analytics.categoryBreakdown.isNotEmpty()) {
+        val categoryTotals = analytics.spendingByCategory.entries.sortedByDescending { it.value }
+        if (categoryTotals.isNotEmpty()) {
             ensureSpace(40f)
             canvas.drawText("Spending by Category", MARGIN_X, y, sectionPaint)
             y += 16f
-            for (slice in analytics.categoryBreakdown) {
+            for ((categoryId, amount) in categoryTotals) {
                 ensureSpace(16f)
-                val catName = catalog.category(slice.categoryId).displayName
-                val pct = String.format(Locale.getDefault(), "%.1f%%", slice.percentage)
+                val catName = catalog.category(categoryId).displayName
+                val share = if (analytics.totalSpent > 0) (amount / analytics.totalSpent) * 100.0 else 0.0
+                val pct = String.format(Locale.getDefault(), "%.1f%%", share)
                 canvas.drawText(catName, MARGIN_X, y, bodyPaint)
                 canvas.drawText(pct, 340f, y, mutedPaint)
-                canvas.drawText(Money.format(slice.amount, currencyCode), 430f, y, bodyPaint)
+                canvas.drawText(Money.format(amount, currencyCode), 430f, y, bodyPaint)
                 y += 15f
             }
             y += 10f
