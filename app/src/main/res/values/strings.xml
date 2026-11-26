@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Inpenso</string>
+    <string name="app_name">IN N OUT</string>
     <string name="widget_description">Monthly cashflow, budget progress and quick add.</string>
     <string name="shortcut_add_short">Add transaction</string>
     <string name="shortcut_add_long">Add a new transaction</string>

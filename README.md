@@ -1,101 +1,67 @@
-# Inpenso for Android
+# IN N OUT
 
-A native Android port of [VintusS/Inpenso](https://github.com/VintusS/Inpenso), the iOS expense tracker.
-Kotlin, Jetpack Compose (Material 3), Room and a Glance home-screen widget. All data stays on the device.
+Personal finance, expense, income, and savings tracker for Android.
+Built with Kotlin, Jetpack Compose (Material 3), Room, WorkManager, BiometricPrompt, and a Glance home-screen widget. All data stays private on your device.
 
 ## Features
 
-| iOS app | Android port |
-|---|---|
-| Income and expense tracking with notes and dates | Same |
-| 11 built-in categories + custom categories (add, rename, recolour, reorder, hide/restore) | Same (reorder with up/down buttons instead of drag) |
-| Monthly budgets with alerts and budget history | Same |
-| Analytics: overview, categories, trends, insights (projection, weekday vs weekend, category changes, suggested budget) | Same logic, ported 1:1 |
-| Transactions list: month picker, search, sort, type and category filters, swipe to delete with undo | Same |
-| Currency, theme (system/light/dark), default category | Same |
-| JSON export / import | Same file format as iOS |
-| Home-screen widget | Glance widget: net cashflow, income vs spent, budget bar, "+ Add" button |
-| Siri shortcut "Add expense" | Long-press launcher shortcut "Add transaction", Quick Settings tile, and optional shake-to-add popup |
+- **Income & Expense Tracking:** Notes, dates, custom categories (add, rename, recolour, reorder, hide/restore), search, sort, filters, and swipe-to-delete with undo.
+- **Monthly Budgets & Analytics:** Cashflow overview, category breakdown, 6-month trends, spending patterns, and suggested budgets.
+- **Quick Add (Shake & Quick Settings Tile):** Shake your phone 3 times while the screen is on and unlocked (or tap the **Quick add** Quick Settings tile) to log an entry over any app without opening the main app.
+- **Scheduled Automatic Backup:** Pick a local or Google Drive folder via Android's storage picker for daily or weekly automatic JSON backups (plus one-tap manual snapshot).
+- **Biometric App Lock:** Protect financial data with fingerprint, face, or device PIN on launch and resume.
+- **CSV & Monthly PDF Reports:** Export or share full CSV ledgers and formatted monthly PDF reports.
+- **Git Update Reminder:** Checks GitHub Releases and the latest `main` commit against the installed build so new updates prompt inside the app.
+- **Home-Screen Widget & Launcher Shortcut:** Glance widget showing monthly net cashflow, income vs. spent, budget progress, and quick add.
 
-## Quick add (Shake & Quick Settings tile)
+## Permissions & Quick Add Setup
 
-Log an expense or income from anywhere without bringing the main app to the front:
+Open **Settings → Quick add → Shake to add expense** and follow the guided flow:
+1. **Notifications** (`POST_NOTIFICATIONS`) — for the persistent low-importance status notification (`Pause 1 hour` / `Turn off`).
+2. **Display over other apps** (`SYSTEM_ALERT_WINDOW`) — so `QuickAddActivity` can appear over other apps.
+3. **Battery optimisation exemption** (`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`) — keeps the shake listener active and allows reboot recovery.
 
-- **Shake trigger (off by default):** Shake the phone 3 times while the screen is on and unlocked to open a translucent bottom-sheet popup (`QuickAddActivity`) over the current app. Enter the amount, optionally change the category or date/time, and tap **Save**. The title is auto-filled from the selected category and your last-used category is remembered.
-- **Quick Settings tile:** Pull down Quick Settings, edit tiles, and add **Quick add** to open the same popup with one tap.
-- **How to enable shake-to-add:** Open **Settings → Quick add → Shake to add expense** and follow the guided flow to grant:
-  1. **Notifications** (`POST_NOTIFICATIONS`) — for the persistent low-importance status notification (`Pause 1 hour` / `Turn off`).
-  2. **Display over other apps** (`SYSTEM_ALERT_WINDOW`) — so the popup can appear over other apps.
-  3. **Battery optimisation exemption** (`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`) — so the foreground listener stays active and can restart after reboot.
-- **Other manifest permissions used by this feature:** `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, and `RECEIVE_BOOT_COMPLETED`.
-- **Battery & privacy note:** The accelerometer (`SENSOR_DELAY_UI`) is registered only while the screen is on and unlocked, and unregistered immediately when the screen turns off or locks.
+Other permissions declared in `AndroidManifest.xml`: `INTERNET` (GitHub update check), `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, and `RECEIVE_BOOT_COMPLETED`.
 
 ## Build
 
-1. Install **Android Studio** (Ladybug 2024.2 or newer) with JDK 17.
-2. Open this folder (`inpenso-android`). Let Gradle sync; it downloads everything it needs.
-3. Run on a device or emulator (Android 8.0 / API 26 or newer), or `./gradlew assembleDebug`.
-4. Unit tests: `./gradlew testDebugUnitTest`.
+1. Install **Android Studio** (Ladybug 2024.2 or newer) with JDK 17, or use GitHub Actions CI.
+2. Debug APK: `./gradlew assembleDebug`
+3. Unit tests: `./gradlew testDebugUnitTest`
 
 ## Project layout
 
 ```
-app/src/main/java/com/inpenso/app/
-  InpensoApplication.kt            app-wide coroutine scope for background saves
-  MainActivity.kt, InpensoApp.kt     activity, navigation shell, snackbars
-  QuickAddActivity.kt                translucent overlay popup for quick entry
-  MainViewModel.kt                   state for all screens
+app/src/main/java/com/innout/app/
+  InNOutApplication.kt             app-wide coroutine scope for background saves
+  MainActivity.kt, InNOutApp.kt    biometric gate, navigation shell, update dialog, snackbars
+  QuickAddActivity.kt              translucent overlay popup for quick entry
+  MainViewModel.kt                 shared state, backups, reports, update checks
+  backup/
+    AutoBackupWorker.kt            WorkManager scheduled SAF folder backups
   data/
-    Models.kt, CategoryCatalog.kt    models and the category store (port of CategoryStore.swift)
-    Database.kt, Repository.kt       Room entities/DAO, single source of truth
-    SettingsStore.kt                 theme, currency, default/last-used category, shake settings
-    Analytics.kt                     port of AnalyticsViewModel (pure Kotlin, unit-tested)
-    Filters.kt                       transactions list search/sort/filter (pure Kotlin, unit-tested)
-    Backup.kt                        iOS-compatible JSON import/export
+    Models.kt, CategoryCatalog.kt  domain models & category catalog
+    Database.kt, Repository.kt     Room entities/DAO & single source of truth
+    SettingsStore.kt               preferences, backup schedule, biometric & shake settings
+    Analytics.kt, Filters.kt       pure-Kotlin analytics & transaction query helpers
+    Backup.kt                      JSON export / import
+  reports/
+    ReportGenerator.kt             pure-Kotlin CSV generator & month filter
+    PdfReportBuilder.kt            Android PdfDocument monthly report & FileProvider share
+  security/
+    BiometricLock.kt               BiometricPrompt / device credential helper
   shake/
-    ShakeSensitivity.kt              Low / Medium / High gravity-removed thresholds
-    ShakeDetector.kt                 pure-Kotlin 3-shake gesture detector (unit-tested)
-    ShakeService.kt                  specialUse foreground service (screen-on + unlocked only)
-    BootReceiver.kt                  restarts ShakeService on BOOT_COMPLETED when enabled
-    QuickAddTileService.kt           Quick Settings tile ("Quick add")
-  ui/                                theme, charts, components, and the screens
-  widget/                            Glance widget + receiver
+    ShakeSensitivity.kt            Low / Medium / High gravity-removed thresholds
+    ShakeDetector.kt               pure-Kotlin 3-shake gesture detector
+    ShakeService.kt                specialUse foreground service (screen-on + unlocked only)
+    BootReceiver.kt                restarts ShakeService on BOOT_COMPLETED when enabled
+    QuickAddTileService.kt         Quick Settings tile ("Quick add")
+  update/
+    UpdateChecker.kt               GitHub Releases & main commit update checker
+  ui/                              theme, charts, components, and screens
+  widget/                          Glance home-screen widget
 ```
-
-## Import / export compatibility
-
-Exports are a JSON array of `{ id, title, price, date, category, type, categoryID, notes }`, the same shape the
-iOS app writes. Dates are seconds since 2001-01-01 UTC (Swift's default), so a file exported on iOS imports
-here and vice versa. Notes:
-
-- Importing **merges by transaction id** and never deletes existing entries. (The iOS app replaces its data.)
-- Custom categories are not part of the file. A transaction that uses a custom category exports with
-  `category: "others"` for iOS and keeps its real `categoryID`; on a device that doesn't know that id it
-  shows as "Others".
-- Budgets are not part of the export (same as iOS).
-
-## Verification status — please read
-
-This code was written without access to the Android SDK or Maven/Google repositories, so **the full app has
-not been compiled or run**. What was checked:
-
-- The pure-Kotlin logic (`Analytics`, `CategoryCatalog`, `Filters`, `Money`) was compiled with Kotlin 2.0.21 and
-  its 28 unit tests pass.
-- The Compose / Room / Glance / manifest code was reviewed line by line by a second reviewer for API and
-  cross-file mismatches, and the one real bug found (an undo snackbar that never timed out) was fixed.
-- Not verified: `Backup.kt` against a real iOS export, the widget on a device, and visual layout.
-
-Expect to fix a few small things on the first sync (a library API that moved, an icon name that was
-deprecated). Likeliest spots: icon names in `ui/components/Icons.kt` and version numbers in
-`gradle/libs.versions.toml`.
-
-## Differences from iOS
-
-- No Siri/App Intents; the launcher shortcut and widget button cover quick add.
-- No drag-to-reorder for categories.
-- No iCloud; use export/import to move data.
-- Dates are stored as instants and shown in the device time zone.
 
 ## License
 
-MIT, same as the original. See `LICENSE`.
+MIT — see [LICENSE](LICENSE).

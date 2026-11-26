@@ -20,5 +20,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Inpenso"
+rootProject.name = "IN-N-OUT"
 include(":app")

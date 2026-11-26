@@ -1,20 +1,41 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Simple wallet-with-coin mark, drawn inside the 66dp adaptive-icon safe zone. -->
+<!-- IN N OUT custom emblem: rounded vault badge with emerald IN arrow and coral OUT arrow. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+
+    <!-- Subtle inner circular coin/vault backdrop -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M30,38h40a6,6 0 0 1 6,6v26a6,6 0 0 1 -6,6H38a8,8 0 0 1 -8,-8z" />
+        android:fillColor="#163D44"
+        android:pathData="M54,23A31,31 0 1,1 53.99,23Z" />
+
+    <!-- IN arrow (top-left to center, emerald green, pointing down-right into vault) -->
     <path
-        android:fillColor="#0A84FF"
-        android:pathData="M60,54h16v10H60a5,5 0 0 1 0,-10z" />
+        android:fillColor="#34D399"
+        android:pathData="M36,34 L50,34 L50,41 L42,41 L53,52 L47.5,57.5 L36.5,46.5 L36.5,54 L30,54 L30,40 A6,6 0 0,1 36,34 Z" />
+
+    <!-- Actually let's use crisp clean IN (down-left / inward green) and OUT (up-right coral) arrows -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M65,59m-2.4,0a2.4,2.4 0 1,1 4.8,0a2.4,2.4 0 1,1 -4.8,0" />
+        android:fillColor="#0F292E"
+        android:pathData="M54,25A29,29 0 1,1 53.99,25Z" />
+
+    <!-- Glowing ring -->
     <path
-        android:fillColor="#B8DAFF"
-        android:pathData="M34,32h30a4,4 0 0 1 4,4v2H30v-2a4,4 0 0 1 4,-4z" />
+        android:fillColor="#1F5660"
+        android:pathData="M54,27A27,27 0 1,1 53.99,27Z" />
+    <path
+        android:fillColor="#12343B"
+        android:pathData="M54,30A24,24 0 1,1 53.99,30Z" />
+
+    <!-- Top arrow pointing RIGHT/IN (Emerald #34D399) -->
+    <path
+        android:fillColor="#34D399"
+        android:pathData="M34,43 L56,43 L56,37 L69,46.5 L56,56 L56,50 L34,50 Z" />
+
+    <!-- Bottom arrow pointing LEFT/OUT (Warm Coral #FB7185) -->
+    <path
+        android:fillColor="#FB7185"
+        android:pathData="M74,58 L52,58 L52,52 L39,61.5 L52,71 L52,65 L74,65 Z" />
 </vector>

@@ -1,0 +1,121 @@
+package com.innout.app.data
+
+import kotlinx.serialization.Serializable
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+
+enum class TransactionType(val key: String, val displayName: String) {
+    EXPENSE("expense", "Expense"),
+    INCOME("income", "Income");
+
+    companion object {
+        fun fromKey(key: String?): TransactionType = entries.firstOrNull { it.key == key } ?: EXPENSE
+    }
+}
+
+/** Built-in expense and income categories. */
+enum class BuiltInCategory(
+    val key: String,
+    val displayName: String,
+    val iconKey: String,
+    val colorHex: String,
+) {
+    FOOD("food", "Food", "cart", "#34C759"),
+    EATING_OUT("eatingOut", "Eating Out", "restaurant", "#00C7BE"),
+    RENT("rent", "Rent", "home", "#AF52DE"),
+    SHOPPING("shopping", "Shopping", "bag", "#FF9500"),
+    ENTERTAINMENT("entertainment", "Entertainment", "tv", "#FF2D55"),
+    TRANSPORTATION("transportation", "Transportation", "car", "#007AFF"),
+    UTILITIES("utilities", "Utilities", "bolt", "#FFCC00"),
+    SUBSCRIPTIONS("subscriptions", "Subscriptions", "repeat", "#30B0C7"),
+    HEALTHCARE("healthcare", "Healthcare", "heart", "#FF3B30"),
+    EDUCATION("education", "Education", "book", "#5856D6"),
+    OTHERS("others", "Others", "more", "#8E8E93");
+
+    val categoryId: String get() = "$BUILTIN_PREFIX$key"
+
+    companion object {
+        const val BUILTIN_PREFIX = "builtin-"
+
+        fun fromCategoryId(id: String): BuiltInCategory? {
+            if (!id.startsWith(BUILTIN_PREFIX)) return null
+            val key = id.removePrefix(BUILTIN_PREFIX)
+            return entries.firstOrNull { it.key == key }
+        }
+
+        fun fromKey(key: String?): BuiltInCategory? = entries.firstOrNull { it.key == key }
+    }
+}
+
+@Serializable
+data class FinanceCategory(
+    val id: String,
+    val name: String,
+    val iconKey: String,
+    val colorHex: String,
+    val isCustom: Boolean,
+) {
+    val displayName: String get() = name
+
+    companion object {
+        val builtIn: List<FinanceCategory> = BuiltInCategory.entries.map { it.toFinanceCategory() }
+        val fallback: FinanceCategory = BuiltInCategory.OTHERS.toFinanceCategory()
+    }
+}
+
+fun BuiltInCategory.toFinanceCategory() = FinanceCategory(
+    id = categoryId,
+    name = displayName,
+    iconKey = iconKey,
+    colorHex = colorHex,
+    isCustom = false,
+)
+
+@Serializable
+data class CategoryCatalogState(
+    val orderedCategoryIds: List<String> = emptyList(),
+    val customCategories: List<FinanceCategory> = emptyList(),
+    val builtInOverrides: Map<String, FinanceCategory> = emptyMap(),
+    val hiddenCategoryIds: Set<String> = emptySet(),
+)
+
+/** A single income or expense. [dateMillis] is epoch milliseconds, interpreted in the device time zone. */
+data class Transaction(
+    val id: String,
+    val title: String,
+    val amount: Double,
+    val dateMillis: Long,
+    val categoryId: String,
+    val type: TransactionType,
+    val notes: String?,
+) {
+    val localDate: LocalDate
+        get() = Instant.ofEpochMilli(dateMillis).atZone(ZoneId.systemDefault()).toLocalDate()
+}
+
+data class Currency(val code: String, val symbol: String, val name: String)
+
+val availableCurrencies: List<Currency> = listOf(
+    Currency("USD", "$", "US Dollar"),
+    Currency("EUR", "€", "Euro"),
+    Currency("MDL", "L", "Moldovan Leu"),
+    Currency("GBP", "£", "British Pound"),
+    Currency("JPY", "¥", "Japanese Yen"),
+    Currency("CAD", "$", "Canadian Dollar"),
+    Currency("AUD", "$", "Australian Dollar"),
+    Currency("CHF", "Fr", "Swiss Franc"),
+    Currency("CNY", "¥", "Chinese Yuan"),
+    Currency("INR", "₹", "Indian Rupee"),
+    Currency("RUB", "₽", "Russian Ruble"),
+)
+
+enum class AppTheme(val key: String, val displayName: String) {
+    SYSTEM("system", "System"),
+    LIGHT("light", "Light"),
+    DARK("dark", "Dark");
+
+    companion object {
+        fun fromKey(key: String?): AppTheme = entries.firstOrNull { it.key == key } ?: SYSTEM
+    }
+}

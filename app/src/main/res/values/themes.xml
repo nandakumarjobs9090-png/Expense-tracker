@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Compose draws the whole UI; this platform theme only controls the window before Compose starts. -->
-    <style name="Theme.Inpenso" parent="android:Theme.Material.Light.NoActionBar">
+    <style name="Theme.InNOut" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
 
-    <style name="Theme.Inpenso.QuickAdd" parent="android:Theme.Material.Light.NoActionBar">
+    <style name="Theme.InNOut.QuickAdd" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:backgroundDimEnabled">false</item>

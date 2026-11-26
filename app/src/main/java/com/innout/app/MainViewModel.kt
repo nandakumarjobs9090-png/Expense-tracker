@@ -1,0 +1,352 @@
+package com.innout.app
+
+import android.app.Application
+import android.content.Context
+import android.net.Uri
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.innout.app.backup.BackupScheduler
+import com.innout.app.data.AnalyticsCalculator
+import com.innout.app.data.AnalyticsState
+import com.innout.app.data.AppTheme
+import com.innout.app.data.AutoBackupSchedule
+import com.innout.app.data.CategoryCatalog
+import com.innout.app.data.InNOutRepository
+import com.innout.app.data.Transaction
+import com.innout.app.data.TransactionFilters
+import com.innout.app.reports.PdfReportBuilder
+import com.innout.app.reports.ReportGenerator
+import com.innout.app.shake.ShakeSensitivity
+import com.innout.app.update.UpdateChecker
+import com.innout.app.update.UpdateInfo
+import com.innout.app.util.Money
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.LocalDate
+import java.time.YearMonth
+
+/** A snackbar request. If [actionLabel] is set and tapped, [onAction] runs. */
+data class UiMessage(val text: String, val actionLabel: String? = null, val onAction: (() -> Unit)? = null)
+
+class MainViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val repository = InNOutRepository.get(application)
+    private val settings = repository.settings
+
+    val transactions: StateFlow<List<Transaction>> = repository.transactions
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val budgets: StateFlow<Map<String, Double>> = repository.budgets
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+
+    val catalog: StateFlow<CategoryCatalog> = settings.catalog
+    val currency: StateFlow<String> = settings.currency
+    val theme: StateFlow<AppTheme> = settings.theme
+    val defaultCategoryId: StateFlow<String> = settings.defaultCategoryId
+    val shakeEnabled: StateFlow<Boolean> = settings.shakeEnabled
+    val shakeSensitivity: StateFlow<ShakeSensitivity> = settings.shakeSensitivity
+    val biometricLockEnabled: StateFlow<Boolean> = settings.biometricLockEnabled
+    val autoBackupTreeUri: StateFlow<String?> = settings.autoBackupTreeUri
+    val autoBackupSchedule: StateFlow<AutoBackupSchedule> = settings.autoBackupSchedule
+    val lastAutoBackupMillis: StateFlow<Long> = settings.lastAutoBackupMillis
+    val lastAutoBackupStatus: StateFlow<String?> = settings.lastAutoBackupStatus
+
+    var suppressLockOnce: Boolean = false
+
+    private val _updateInfo = MutableStateFlow<UpdateInfo?>(null)
+    val updateInfo: StateFlow<UpdateInfo?> = _updateInfo.asStateFlow()
+
+    init {
+        checkForUpdates(manual = false)
+    }
+
+    /** Month shown on the Analytics tab. */
+    private val _analyticsMonth = MutableStateFlow(YearMonth.now())
+    val analyticsMonth: StateFlow<YearMonth> = _analyticsMonth.asStateFlow()
+
+    val analytics: StateFlow<AnalyticsState> = analyticsFor(_analyticsMonth)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyAnalytics(YearMonth.now()))
+
+    /** Current-month analytics for the Home tab. */
+    val homeAnalytics: StateFlow<AnalyticsState> = analyticsFor(MutableStateFlow(YearMonth.now()))
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyAnalytics(YearMonth.now()))
+
+    private val _messages = MutableSharedFlow<UiMessage>(extraBufferCapacity = 8)
+    /** One-shot messages for the snackbar host. */
+    val messages: SharedFlow<UiMessage> = _messages.asSharedFlow()
+
+    fun notify(message: String, actionLabel: String? = null, onAction: (() -> Unit)? = null) {
+        _messages.tryEmit(UiMessage(message, actionLabel, onAction))
+    }
+
+    /** Transactions-tab filter/sort state; lives here so it survives tab switches and rotation. */
+    private val _filters = MutableStateFlow(TransactionFilters())
+    val filters: StateFlow<TransactionFilters> = _filters.asStateFlow()
+
+    fun updateFilters(transform: (TransactionFilters) -> TransactionFilters) {
+        _filters.value = transform(_filters.value)
+    }
+
+    /** Deletes one transaction and offers an Undo in the snackbar. */
+    fun deleteWithUndo(transaction: Transaction) {
+        deleteTransactions(listOf(transaction))
+        notify("Transaction deleted", "Undo") { restoreTransactions(listOf(transaction)) }
+    }
+
+    private fun analyticsFor(month: StateFlow<YearMonth>) =
+        combine(transactions, budgets, month, currency, catalog) { list, budgetMap, ym, currencyCode, cat ->
+            AnalyticsCalculator.compute(
+                transactions = list,
+                month = ym.monthValue,
+                year = ym.year,
+                budgets = budgetMap,
+                today = LocalDate.now(),
+                categoryName = { id -> cat.category(id).displayName },
+                formatMoney = { amount -> Money.format(amount, currencyCode) },
+            )
+        }
+
+    private fun emptyAnalytics(ym: YearMonth) = AnalyticsCalculator.compute(
+        transactions = emptyList(),
+        month = ym.monthValue,
+        year = ym.year,
+        budgets = emptyMap(),
+        today = LocalDate.now(),
+        categoryName = { it },
+        formatMoney = { it.toString() },
+    )
+
+    fun setAnalyticsMonth(month: YearMonth) {
+        _analyticsMonth.value = month
+    }
+
+    // ---- transactions ----
+
+    fun transaction(id: String): Transaction? = transactions.value.firstOrNull { it.id == id }
+
+    fun saveTransaction(transaction: Transaction) {
+        viewModelScope.launch { repository.save(transaction) }
+    }
+
+    fun deleteTransactions(list: List<Transaction>) {
+        viewModelScope.launch { repository.delete(list.map { it.id }) }
+    }
+
+    fun restoreTransactions(list: List<Transaction>) {
+        viewModelScope.launch { repository.restore(list) }
+    }
+
+    // ---- budgets ----
+
+    fun saveBudget(month: Int, year: Int, amount: Double) {
+        viewModelScope.launch { repository.setBudget(month, year, amount) }
+    }
+
+    // ---- settings ----
+
+    fun setCurrency(code: String) = settings.setCurrency(code)
+    fun setTheme(theme: AppTheme) = settings.setTheme(theme)
+    fun setDefaultCategory(id: String) = settings.setDefaultCategoryId(id)
+    fun setShakeEnabled(enabled: Boolean) = settings.setShakeEnabled(enabled)
+    fun setShakeSensitivity(sensitivity: ShakeSensitivity) = settings.setShakeSensitivity(sensitivity)
+    fun setBiometricLockEnabled(enabled: Boolean) = settings.setBiometricLockEnabled(enabled)
+
+    fun setAutoBackupFolder(uri: Uri) {
+        settings.setAutoBackupTreeUri(uri.toString())
+        val nextSchedule = if (settings.autoBackupSchedule.value == AutoBackupSchedule.OFF) {
+            AutoBackupSchedule.DAILY
+        } else {
+            settings.autoBackupSchedule.value
+        }
+        settings.setAutoBackupSchedule(nextSchedule)
+        BackupScheduler.syncSchedule(getApplication(), nextSchedule)
+    }
+
+    fun setAutoBackupSchedule(schedule: AutoBackupSchedule) {
+        settings.setAutoBackupSchedule(schedule)
+        BackupScheduler.syncSchedule(getApplication(), schedule)
+    }
+
+    fun runAutoBackupNow() {
+        viewModelScope.launch {
+            BackupScheduler.performBackup(getApplication()).fold(
+                onSuccess = { msg -> _messages.emit(UiMessage("Auto-backup complete: $msg")) },
+                onFailure = { err -> _messages.emit(UiMessage("Auto-backup failed: ${err.message ?: "error"}")) },
+            )
+        }
+    }
+
+    // ---- updates ----
+
+    fun checkForUpdates(manual: Boolean = false) {
+        val now = System.currentTimeMillis()
+        if (!manual && now - settings.lastUpdateCheckMillis.value < 12 * 3_600_000L) return
+        viewModelScope.launch {
+            val info = UpdateChecker.checkForUpdate()
+            settings.setLastUpdateCheckMillis(System.currentTimeMillis())
+            if (info != null && (manual || info.identifier != settings.dismissedUpdateId.value)) {
+                _updateInfo.value = info
+            } else if (manual) {
+                _messages.emit(UiMessage("You're up to date."))
+            }
+        }
+    }
+
+    fun dismissUpdate() {
+        _updateInfo.value?.let { settings.setDismissedUpdateId(it.identifier) }
+        _updateInfo.value = null
+    }
+
+    // ---- reports ----
+
+    fun exportCsvTo(uri: Uri) {
+        viewModelScope.launch {
+            val message = runCatching {
+                val csv = ReportGenerator.buildCsv(
+                    repository.currentTransactions(),
+                    settings.catalog.value,
+                    settings.currency.value,
+                )
+                withContext(Dispatchers.IO) {
+                    getApplication<Application>().contentResolver.openOutputStream(uri, "wt")
+                        ?.bufferedWriter()?.use { it.write(csv) }
+                        ?: error("Couldn't open the file for writing.")
+                }
+            }.fold(
+                onSuccess = { "CSV report exported." },
+                onFailure = { "CSV export failed: ${it.message ?: "unknown error"}" },
+            )
+            _messages.emit(UiMessage(message))
+        }
+    }
+
+    fun shareCsv(context: Context) {
+        viewModelScope.launch {
+            val result = runCatching {
+                val csv = ReportGenerator.buildCsv(
+                    repository.currentTransactions(),
+                    settings.catalog.value,
+                    settings.currency.value,
+                )
+                withContext(Dispatchers.IO) {
+                    suppressLockOnce = true
+                    PdfReportBuilder.shareReport(context, "IN-N-OUT-Transactions.csv", "text/csv") { out ->
+                        out.bufferedWriter().use { it.write(csv) }
+                    }
+                }
+            }
+            result.onFailure {
+                _messages.emit(UiMessage("Couldn't share CSV: ${it.message ?: "unknown error"}"))
+            }
+        }
+    }
+
+    fun exportMonthlyPdfTo(uri: Uri, month: YearMonth) {
+        viewModelScope.launch {
+            val message = runCatching {
+                val txs = repository.currentTransactions()
+                val budgetMap = repository.currentBudgets()
+                withContext(Dispatchers.IO) {
+                    getApplication<Application>().contentResolver.openOutputStream(uri, "w")
+                        ?.use { out ->
+                            PdfReportBuilder.writeMonthlyPdf(
+                                out,
+                                month,
+                                txs,
+                                budgetMap,
+                                settings.catalog.value,
+                                settings.currency.value,
+                            )
+                        } ?: error("Couldn't open the file for writing.")
+                }
+            }.fold(
+                onSuccess = { "Monthly PDF report saved." },
+                onFailure = { "PDF export failed: ${it.message ?: "unknown error"}" },
+            )
+            _messages.emit(UiMessage(message))
+        }
+    }
+
+    fun shareMonthlyPdf(context: Context, month: YearMonth) {
+        viewModelScope.launch {
+            val result = runCatching {
+                val txs = repository.currentTransactions()
+                val budgetMap = repository.currentBudgets()
+                val fileName = "IN-N-OUT-${month}.pdf"
+                withContext(Dispatchers.IO) {
+                    suppressLockOnce = true
+                    PdfReportBuilder.shareReport(context, fileName, "application/pdf") { out ->
+                        PdfReportBuilder.writeMonthlyPdf(
+                            out,
+                            month,
+                            txs,
+                            budgetMap,
+                            settings.catalog.value,
+                            settings.currency.value,
+                        )
+                    }
+                }
+            }
+            result.onFailure {
+                _messages.emit(UiMessage("Couldn't share PDF: ${it.message ?: "unknown error"}"))
+            }
+        }
+    }
+    fun updateCatalog(transform: (CategoryCatalog) -> com.innout.app.data.CategoryCatalogState) {
+        settings.updateCatalog(transform(settings.catalog.value))
+    }
+
+    // ---- backup ----
+
+    fun exportTo(uri: Uri) {
+        viewModelScope.launch {
+            val message = runCatching {
+                val text = repository.exportJson()
+                withContext(Dispatchers.IO) {
+                    getApplication<Application>().contentResolver.openOutputStream(uri, "wt")
+                        ?.bufferedWriter()?.use { it.write(text) }
+                        ?: error("Couldn't open the file for writing.")
+                }
+            }.fold(
+                onSuccess = { "Your data has been exported successfully." },
+                onFailure = { "Export failed: ${it.message ?: "unknown error"}" },
+            )
+            _messages.emit(UiMessage(message))
+        }
+    }
+
+    fun importFrom(uri: Uri) {
+        viewModelScope.launch {
+            val message = runCatching {
+                val text = withContext(Dispatchers.IO) {
+                    getApplication<Application>().contentResolver.openInputStream(uri)
+                        ?.bufferedReader()?.use { it.readText() }
+                        ?: error("Couldn't open the file.")
+                }
+                repository.importJson(text)
+            }.fold(
+                onSuccess = { count -> "Imported $count transaction${if (count == 1) "" else "s"}." },
+                onFailure = { "Failed to import data. ${it.message ?: "Please check the file format and try again."}" },
+            )
+            _messages.emit(UiMessage(message))
+        }
+    }
+
+    fun resetAllData() {
+        viewModelScope.launch {
+            repository.resetAll()
+            _messages.emit(UiMessage("All data has been reset."))
+        }
+    }
+}

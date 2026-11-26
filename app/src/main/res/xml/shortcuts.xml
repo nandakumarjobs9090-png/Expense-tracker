@@ -7,8 +7,8 @@
         android:shortcutShortLabel="@string/shortcut_add_short"
         android:shortcutLongLabel="@string/shortcut_add_long">
         <intent
-            android:action="com.inpenso.app.ACTION_ADD_TRANSACTION"
-            android:targetClass="com.inpenso.app.MainActivity"
-            android:targetPackage="com.inpenso.app" />
+            android:action="com.innout.app.ACTION_ADD_TRANSACTION"
+            android:targetClass="com.innout.app.MainActivity"
+            android:targetPackage="com.innout.app" />
     </shortcut>
 </shortcuts>
