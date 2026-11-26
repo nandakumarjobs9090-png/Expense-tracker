@@ -238,15 +238,26 @@ fun SettingsScreen(
         }
     }
 
+    var backupError by remember { mutableStateOf<String?>(null) }
+
     val backupFolderLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocumentTree()
     ) { uri ->
         if (uri != null) {
-            runCatching {
+            val granted = runCatching {
                 val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                 context.contentResolver.takePersistableUriPermission(uri, flags)
             }
-            vm.setAutoBackupFolder(uri)
+            val writable = runCatching {
+                DocumentFile.fromTreeUri(context, uri)?.canWrite() == true
+            }.getOrDefault(false)
+
+            if (writable && granted.isSuccess) {
+                backupError = null
+                vm.setAutoBackupFolder(uri)
+            } else {
+                backupError = "Cannot write to that folder. Pick a writable local subfolder or use the built-in app backup folder."
+            }
         }
     }
 
@@ -282,13 +293,20 @@ fun SettingsScreen(
                 }
                 Text(
                     text = if (autoBackupTreeUri != null) {
-                        "Backup folder: ${folderName ?: "Selected folder"}"
+                        "External folder: ${folderName ?: "Selected folder"} (survives uninstall)"
                     } else {
-                        "Pick a local or Google Drive folder so your data is backed up automatically."
+                        "Location: App backups folder on this device. For uninstall/cloud safety, choose a custom subfolder or use Save snapshot to Drive / Files."
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                backupError?.let { err ->
+                    Text(
+                        text = err,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
                 if (lastAutoBackupMillis > 0L) {
                     val formattedTime = remember(lastAutoBackupMillis) {
                         Instant.ofEpochMilli(lastAutoBackupMillis)
@@ -307,16 +325,28 @@ fun SettingsScreen(
                 ) {
                     OutlinedButton(
                         onClick = {
+                            backupError = null
                             vm.suppressLockOnce = true
-                            backupFolderLauncher.launch(null)
+                            runCatching { backupFolderLauncher.launch(null) }
+                                .onFailure {
+                                    vm.suppressLockOnce = false
+                                    backupError = "No folder picker available on this device. Automatic backups will still save to the app backups folder."
+                                }
                         },
                         modifier = Modifier.weight(1f),
                     ) { Text(if (autoBackupTreeUri == null) "Choose folder" else "Change folder") }
                     OutlinedButton(
                         onClick = { vm.runAutoBackupNow() },
-                        enabled = autoBackupTreeUri != null,
                         modifier = Modifier.weight(1f),
                     ) { Text("Back up now") }
+                }
+                if (autoBackupTreeUri != null) {
+                    TextButton(
+                        onClick = {
+                            backupError = null
+                            vm.clearAutoBackupFolder()
+                        },
+                    ) { Text("Reset to default app folder") }
                 }
                 Text(
                     "Schedule",
@@ -328,15 +358,19 @@ fun SettingsScreen(
                         SegmentedButton(
                             selected = option == autoBackupSchedule,
                             onClick = { vm.setAutoBackupSchedule(option) },
-                            enabled = option == AutoBackupSchedule.OFF || autoBackupTreeUri != null,
                             shape = SegmentedButtonDefaults.itemShape(index, AutoBackupSchedule.entries.size),
                         ) { Text(option.displayName) }
                     }
                 }
                 OutlinedButton(
                     onClick = {
+                        backupError = null
                         vm.suppressLockOnce = true
-                        exportLauncher.launch("IN-N-OUT-Backup.json")
+                        runCatching { exportLauncher.launch("IN-N-OUT-Backup.json") }
+                            .onFailure {
+                                vm.suppressLockOnce = false
+                                backupError = "Could not open file saver on this device."
+                            }
                     },
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text("Save snapshot to Drive / Files") }

@@ -12,6 +12,7 @@ import com.innout.app.data.AutoBackupSchedule
 import com.innout.app.data.InNOutRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.time.LocalDate
 import java.util.concurrent.TimeUnit
 
@@ -61,13 +62,18 @@ object BackupScheduler {
         val settings = repository.settings
         val rawUri = settings.autoBackupTreeUri.value
 
-        if (rawUri.isNullOrBlank()) {
-            val msg = "No backup folder selected"
-            settings.recordAutoBackupResult(System.currentTimeMillis(), msg)
-            return@withContext Result.failure(IllegalStateException(msg))
-        }
-
         return@withContext runCatching {
+            val jsonText = repository.exportJson()
+            val datedName = "$SNAPSHOT_PREFIX${LocalDate.now()}.json"
+
+            if (rawUri.isNullOrBlank()) {
+                val backupDir = localBackupDir(appContext)
+                writeLocalSnapshotFiles(backupDir, datedName, jsonText)
+                val okMsg = "Saved $datedName (app backups folder)"
+                settings.recordAutoBackupResult(System.currentTimeMillis(), okMsg)
+                return@runCatching okMsg
+            }
+
             val treeUri = Uri.parse(rawUri)
             val folder = DocumentFile.fromTreeUri(appContext, treeUri)
                 ?: error("Selected backup folder is unavailable")
@@ -75,8 +81,6 @@ object BackupScheduler {
                 error("Missing write permission for backup folder")
             }
 
-            val jsonText = repository.exportJson()
-            val datedName = "$SNAPSHOT_PREFIX${LocalDate.now()}.json"
             writeOrReplace(appContext, folder, LATEST_FILE_NAME, jsonText)
             writeOrReplace(appContext, folder, datedName, jsonText)
             pruneOldSnapshots(folder)
@@ -89,6 +93,39 @@ object BackupScheduler {
                 System.currentTimeMillis(),
                 "Failed: ${err.message ?: "unknown error"}",
             )
+        }
+    }
+
+    fun localBackupDir(context: Context): File {
+        val base = context.getExternalFilesDir("backups") ?: File(context.filesDir, "backups")
+        if (!base.exists()) base.mkdirs()
+        return base
+    }
+
+    internal fun writeLocalSnapshotFiles(
+        dir: File,
+        datedName: String,
+        content: String,
+        maxSnapshots: Int = MAX_SNAPSHOTS,
+    ) {
+        if (!dir.exists()) dir.mkdirs()
+        File(dir, LATEST_FILE_NAME).writeText(content)
+        File(dir, datedName).writeText(content)
+        pruneLocalSnapshots(dir, maxSnapshots)
+    }
+
+    internal fun pruneLocalSnapshots(dir: File, maxSnapshots: Int = MAX_SNAPSHOTS) {
+        val snapshots = dir.listFiles()
+            ?.filter { file ->
+                file.isFile &&
+                    file.name.startsWith(SNAPSHOT_PREFIX) &&
+                    file.name.endsWith(".json")
+            }
+            ?.sortedByDescending { it.name }
+            ?: return
+
+        for (stale in snapshots.drop(maxSnapshots)) {
+            stale.delete()
         }
     }
 

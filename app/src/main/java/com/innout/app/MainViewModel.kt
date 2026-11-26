@@ -238,11 +238,31 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         settings.setAutoBackupSchedule(nextSchedule)
         BackupScheduler.syncSchedule(getApplication(), nextSchedule)
+        runAutoBackupNow()
+    }
+
+    fun clearAutoBackupFolder() {
+        settings.setAutoBackupTreeUri(null)
+        viewModelScope.launch {
+            _messages.emit(UiMessage("Using on-device app backups folder."))
+        }
     }
 
     fun setAutoBackupSchedule(schedule: AutoBackupSchedule) {
         settings.setAutoBackupSchedule(schedule)
         BackupScheduler.syncSchedule(getApplication(), schedule)
+        if (schedule != AutoBackupSchedule.OFF && settings.lastAutoBackupMillis.value == 0L) {
+            runAutoBackupNow()
+        } else {
+            viewModelScope.launch {
+                val msg = if (schedule == AutoBackupSchedule.OFF) {
+                    "Automatic backup turned off."
+                } else {
+                    "Automatic backup set to ${schedule.displayName}."
+                }
+                _messages.emit(UiMessage(msg))
+            }
+        }
     }
 
     fun runAutoBackupNow() {
