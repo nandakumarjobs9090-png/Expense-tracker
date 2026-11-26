@@ -163,7 +163,11 @@ fun SettingsScreen(vm: MainViewModel, onManageCategories: () -> Unit) {
                     Uri.parse("package:${context.packageName}"),
                 )
                 vm.suppressLockOnce = true
-                overlayLauncher.launch(intent)
+                runCatching { overlayLauncher.launch(intent) }.onFailure {
+                    runCatching {
+                        overlayLauncher.launch(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
+                    }
+                }
             }
             !hasBatteryOptimizationExemption(context) -> {
                 launchBatteryOptimizationRequest(context) { intent ->
