@@ -13,9 +13,11 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.innout.app.R
 import com.innout.app.data.SettingsStore
+import com.innout.app.workers.DailyReminderScheduler
+import com.innout.app.workers.RecurringWorker
 
 /**
- * Restarts [ShakeService] after reboot if the user left "Shake to add expense" enabled.
+ * Restarts [ShakeService] and reschedules recurring/reminder workers after reboot.
  *
  * On Android 15 (API 35), starting a `specialUse` foreground service from `BOOT_COMPLETED` requires an
  * active background exemption (such as the battery-optimisation exemption requested during setup). If
@@ -26,6 +28,9 @@ class BootReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent?) {
         if (intent?.action != Intent.ACTION_BOOT_COMPLETED) return
+        RecurringWorker.ensureScheduled(context)
+        DailyReminderScheduler.resyncFromSettings(context)
+
         if (!SettingsStore.readShakeEnabled(context)) return
         if (!Settings.canDrawOverlays(context)) return
 

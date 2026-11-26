@@ -37,7 +37,9 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -69,6 +71,7 @@ import com.innout.app.ui.components.CategoryBadge
 import com.innout.app.ui.components.MonthSwitcher
 import com.innout.app.ui.components.SectionCard
 import java.time.Instant
+import java.time.LocalTime
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -76,7 +79,11 @@ import java.time.format.FormatStyle
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(vm: MainViewModel, onManageCategories: () -> Unit) {
+fun SettingsScreen(
+    vm: MainViewModel,
+    onManageCategories: () -> Unit,
+    onManageRecurring: () -> Unit,
+) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val currency by vm.currency.collectAsStateWithLifecycle()
@@ -90,11 +97,28 @@ fun SettingsScreen(vm: MainViewModel, onManageCategories: () -> Unit) {
     val autoBackupSchedule by vm.autoBackupSchedule.collectAsStateWithLifecycle()
     val lastAutoBackupMillis by vm.lastAutoBackupMillis.collectAsStateWithLifecycle()
     val lastAutoBackupStatus by vm.lastAutoBackupStatus.collectAsStateWithLifecycle()
+    val recurringTransactions by vm.recurringTransactions.collectAsStateWithLifecycle()
+    val dailyReminderEnabled by vm.dailyReminderEnabled.collectAsStateWithLifecycle()
+    val dailyReminderHour by vm.dailyReminderHour.collectAsStateWithLifecycle()
+    val dailyReminderMinute by vm.dailyReminderMinute.collectAsStateWithLifecycle()
     var confirmReset by rememberSaveable { mutableStateOf(false) }
     var showMissingPermissions by rememberSaveable { mutableStateOf(false) }
     var permissionRefreshTick by remember { mutableIntStateOf(0) }
     var reportMonth by remember { mutableStateOf(YearMonth.now()) }
     var biometricMessage by remember { mutableStateOf<String?>(null) }
+    var showReminderTimePicker by remember { mutableStateOf(false) }
+    var reminderPermissionNote by remember { mutableStateOf<String?>(null) }
+
+    val reminderPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            reminderPermissionNote = null
+            vm.setDailyReminder(true)
+        } else {
+            reminderPermissionNote = "Notification permission is needed for evening reminders."
+        }
+    }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -406,6 +430,72 @@ fun SettingsScreen(vm: MainViewModel, onManageCategories: () -> Unit) {
                 }
             }
 
+            SectionCard(title = "Recurring & Reminders") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onManageRecurring),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    val activeCount = recurringTransactions.count { it.enabled }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Recurring transactions", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            "$activeCount active · ${recurringTransactions.size} total",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text("Daily evening reminder", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            "Nudge you if no transactions were logged today",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = dailyReminderEnabled,
+                        onCheckedChange = { checked ->
+                            if (!checked) {
+                                reminderPermissionNote = null
+                                vm.setDailyReminder(false)
+                            } else if (hasNotificationPermission(context)) {
+                                reminderPermissionNote = null
+                                vm.setDailyReminder(true)
+                            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                vm.suppressLockOnce = true
+                                reminderPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                        },
+                    )
+                }
+
+                val formattedTime = remember(dailyReminderHour, dailyReminderMinute) {
+                    LocalTime.of(dailyReminderHour, dailyReminderMinute)
+                        .format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
+                }
+                OutlinedButton(
+                    onClick = { showReminderTimePicker = true },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Reminder time: $formattedTime")
+                }
+
+                reminderPermissionNote?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
+            }
+
             SectionCard(title = "Reports") {
                 MonthSwitcher(
                     month = reportMonth,
@@ -563,6 +653,29 @@ fun SettingsScreen(vm: MainViewModel, onManageCategories: () -> Unit) {
                 }) { Text("Reset", color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton(onClick = { confirmReset = false }) { Text("Cancel") } },
+        )
+    }
+
+    if (showReminderTimePicker) {
+        val timeState = rememberTimePickerState(
+            initialHour = dailyReminderHour,
+            initialMinute = dailyReminderMinute,
+        )
+        AlertDialog(
+            onDismissRequest = { showReminderTimePicker = false },
+            title = { Text("Daily reminder time") },
+            text = { TimePicker(state = timeState) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        vm.setDailyReminder(dailyReminderEnabled, timeState.hour, timeState.minute)
+                        showReminderTimePicker = false
+                    },
+                ) { Text("OK") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showReminderTimePicker = false }) { Text("Cancel") }
+            },
         )
     }
 }

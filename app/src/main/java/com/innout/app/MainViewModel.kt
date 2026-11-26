@@ -10,8 +10,11 @@ import com.innout.app.data.AnalyticsCalculator
 import com.innout.app.data.AnalyticsState
 import com.innout.app.data.AppTheme
 import com.innout.app.data.AutoBackupSchedule
+import com.innout.app.data.CategoryBudget
 import com.innout.app.data.CategoryCatalog
 import com.innout.app.data.InNOutRepository
+import com.innout.app.data.RecurringTransaction
+import com.innout.app.data.SavingsGoal
 import com.innout.app.data.Transaction
 import com.innout.app.data.TransactionFilters
 import com.innout.app.reports.PdfReportBuilder
@@ -20,6 +23,7 @@ import com.innout.app.shake.ShakeSensitivity
 import com.innout.app.update.UpdateChecker
 import com.innout.app.update.UpdateInfo
 import com.innout.app.util.Money
+import com.innout.app.workers.DailyReminderScheduler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -49,6 +53,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     val budgets: StateFlow<Map<String, Double>> = repository.budgets
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+
+    val categoryBudgets: StateFlow<List<CategoryBudget>> = repository.categoryBudgets
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val recurringTransactions: StateFlow<List<RecurringTransaction>> = repository.recurringTransactions
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val savingsGoals: StateFlow<List<SavingsGoal>> = repository.savingsGoals
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val dailyReminderEnabled: StateFlow<Boolean> = settings.dailyReminderEnabled
+    val dailyReminderHour: StateFlow<Int> = settings.dailyReminderHour
+    val dailyReminderMinute: StateFlow<Int> = settings.dailyReminderMinute
 
     val catalog: StateFlow<CategoryCatalog> = settings.catalog
     val currency: StateFlow<String> = settings.currency
@@ -151,6 +168,42 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun saveBudget(month: Int, year: Int, amount: Double) {
         viewModelScope.launch { repository.setBudget(month, year, amount) }
+    }
+
+    fun saveCategoryBudget(month: Int, year: Int, categoryId: String, amount: Double) {
+        viewModelScope.launch { repository.setCategoryBudget(month, year, categoryId, amount) }
+    }
+
+    // ---- recurring ----
+
+    fun saveRecurring(rule: RecurringTransaction) {
+        viewModelScope.launch { repository.saveRecurring(rule) }
+    }
+
+    fun deleteRecurring(id: String) {
+        viewModelScope.launch { repository.deleteRecurring(id) }
+    }
+
+    // ---- savings goals ----
+
+    fun saveSavingsGoal(goal: SavingsGoal) {
+        viewModelScope.launch { repository.saveSavingsGoal(goal) }
+    }
+
+    fun contributeToGoal(goalId: String, amountDelta: Double) {
+        viewModelScope.launch { repository.contributeToGoal(goalId, amountDelta) }
+    }
+
+    fun deleteSavingsGoal(id: String) {
+        viewModelScope.launch { repository.deleteSavingsGoal(id) }
+    }
+
+    // ---- reminders ----
+
+    fun setDailyReminder(enabled: Boolean, hour: Int = settings.dailyReminderHour.value, minute: Int = settings.dailyReminderMinute.value) {
+        settings.setDailyReminderEnabled(enabled)
+        settings.setDailyReminderTime(hour, minute)
+        DailyReminderScheduler.sync(getApplication(), enabled, hour, minute)
     }
 
     // ---- settings ----

@@ -6,7 +6,11 @@ Built with Kotlin, Jetpack Compose (Material 3), Room, WorkManager, BiometricPro
 ## Features
 
 - **Income & Expense Tracking:** Notes, dates, custom categories (add, rename, recolour, reorder, hide/restore), search, sort, filters, and swipe-to-delete with undo.
-- **Monthly Budgets & Analytics:** Cashflow overview, category breakdown, 6-month trends, spending patterns, and suggested budgets.
+- **Monthly & Per-Category Budgets:** Overall monthly budget plus per-category spending limits with automatic notification alerts at **80%** and **100%**.
+- **Recurring Transactions:** Schedule daily, weekly, monthly, or yearly rules (rent, subscriptions, salary) with optional notifications when entries are added automatically.
+- **Savings Goals & Month-End Forecast:** Track savings goals with contributions and target dates, plus a live month-end spend/net savings projection on Home.
+- **Daily Evening Reminder:** Opt-in reminder at a configurable evening time if no transactions were logged that day.
+- **Analytics:** Cashflow overview, category breakdown, 6-month trends, spending patterns, and suggested budgets.
 - **Quick Add (Shake & Quick Settings Tile):** Shake your phone 3 times while the screen is on and unlocked (or tap the **Quick add** Quick Settings tile) to log an entry over any app without opening the main app.
 - **Scheduled Automatic Backup:** Pick a local or Google Drive folder via Android's storage picker for daily or weekly automatic JSON backups (plus one-tap manual snapshot).
 - **Biometric App Lock:** Protect financial data with fingerprint, face, or device PIN on launch and resume.

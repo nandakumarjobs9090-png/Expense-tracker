@@ -1,6 +1,7 @@
 package com.innout.app.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,12 +18,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -33,10 +39,12 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -50,6 +58,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.innout.app.MainViewModel
+import com.innout.app.data.AnalyticsCalculator
 import com.innout.app.data.AnalyticsState
 import com.innout.app.data.CategoryCatalog
 import com.innout.app.data.PatternAnalysis
@@ -57,6 +66,7 @@ import com.innout.app.data.SpendingInsight
 import com.innout.app.data.Tone
 import com.innout.app.ui.components.AppIcon
 import com.innout.app.ui.components.BarChart
+import com.innout.app.ui.components.CategoryBadge
 import com.innout.app.ui.components.DonutChart
 import com.innout.app.ui.components.DonutSlice
 import com.innout.app.ui.components.EmptyNote
@@ -452,7 +462,13 @@ private fun ToneRow(tone: Tone, iconKey: String, title: String, description: Str
 @Composable
 private fun BudgetTab(state: AnalyticsState, catalog: CategoryCatalog, currency: String, vm: MainViewModel) {
     val colors = InNOutTheme.colors
+    val allCategoryBudgets by vm.categoryBudgets.collectAsStateWithLifecycle()
+    val monthKey = remember(state.month, state.year) { AnalyticsCalculator.budgetKey(state.month, state.year) }
+    val monthCategoryBudgets = remember(allCategoryBudgets, monthKey) {
+        allCategoryBudgets.filter { it.monthKey == monthKey }
+    }
     var input by rememberSaveable(state.month, state.year, state.budget) { mutableStateOf(Money.editable(state.budget)) }
+    var categoryDialogTarget by remember { mutableStateOf<Pair<String, Double>?>(null) }
 
     SectionCard(title = "Set Monthly Budget") {
         OutlinedTextField(
@@ -514,6 +530,78 @@ private fun BudgetTab(state: AnalyticsState, catalog: CategoryCatalog, currency:
         }
 
         RecommendationsCard(state, catalog, currency)
+    }
+
+    SectionCard {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Category Budgets", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            TextButton(
+                onClick = {
+                    val defaultId = catalog.visibleCategories.firstOrNull()?.id ?: "builtin-food"
+                    val existing = monthCategoryBudgets.firstOrNull { it.categoryId == defaultId }?.amount ?: 0.0
+                    categoryDialogTarget = defaultId to existing
+                },
+            ) {
+                Icon(Icons.Filled.Add, contentDescription = null)
+                Text("Set", modifier = Modifier.padding(start = 4.dp))
+            }
+        }
+        if (monthCategoryBudgets.isEmpty()) {
+            EmptyNote("No per-category budgets set for this month. Alerts fire at 80% and 100%.")
+        } else {
+            monthCategoryBudgets.forEachIndexed { index, cb ->
+                val cat = catalog.category(cb.categoryId)
+                val spent = state.spendingByCategory[cb.categoryId] ?: 0.0
+                val ratio = if (cb.amount > 0) (spent / cb.amount).coerceAtMost(1.0) else 0.0
+                val barColor = when {
+                    ratio < 0.8 -> colors.blue
+                    ratio < 1.0 -> colors.orange
+                    else -> colors.red
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { categoryDialogTarget = cb.categoryId to cb.amount }
+                        .padding(vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        CategoryBadge(cat, size = 26.dp)
+                        Text(cat.displayName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                        Text(
+                            "${Money.format(spent, currency)} / ${Money.format(cb.amount, currency)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (spent >= cb.amount) colors.red else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    LinearProgressIndicator(
+                        progress = { ratio.toFloat() },
+                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(4.dp)),
+                        color = barColor,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                    )
+                }
+                if (index != monthCategoryBudgets.lastIndex) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                }
+            }
+        }
+    }
+
+    categoryDialogTarget?.let { (initialCategoryId, initialAmount) ->
+        CategoryBudgetDialog(
+            catalog = catalog,
+            currency = currency,
+            initialCategoryId = initialCategoryId,
+            initialAmount = initialAmount,
+            existingAmounts = monthCategoryBudgets.associate { it.categoryId to it.amount },
+            onDismiss = { categoryDialogTarget = null },
+            onSave = { categoryId, amount ->
+                vm.saveCategoryBudget(state.month, state.year, categoryId, amount)
+                categoryDialogTarget = null
+                vm.notify(if (amount > 0) "Category budget saved" else "Category budget removed")
+            },
+        )
     }
 
     SectionCard(title = "Budget History") {
@@ -590,4 +678,89 @@ private fun RecommendationsCard(state: AnalyticsState, catalog: CategoryCatalog,
             }
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CategoryBudgetDialog(
+    catalog: CategoryCatalog,
+    currency: String,
+    initialCategoryId: String,
+    initialAmount: Double,
+    existingAmounts: Map<String, Double>,
+    onDismiss: () -> Unit,
+    onSave: (String, Double) -> Unit,
+) {
+    var categoryId by rememberSaveable { mutableStateOf(initialCategoryId) }
+    var amountText by rememberSaveable { mutableStateOf(Money.editable(initialAmount)) }
+    var expanded by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    val symbol = remember(currency) {
+        runCatching { java.util.Currency.getInstance(currency).getSymbol(java.util.Locale.getDefault()) }.getOrDefault(currency)
+    }
+    val pickable = remember(catalog, categoryId) { catalog.categoriesForPicker(including = categoryId) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Category Budget") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
+                    OutlinedTextField(
+                        value = catalog.category(categoryId).displayName,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Category") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+                        modifier = Modifier.menuAnchor().fillMaxWidth(),
+                    )
+                    ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                        pickable.forEach { cat ->
+                            DropdownMenuItem(
+                                text = { Text(cat.displayName) },
+                                onClick = {
+                                    categoryId = cat.id
+                                    amountText = Money.editable(existingAmounts[cat.id] ?: 0.0)
+                                    expanded = false
+                                },
+                            )
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = amountText,
+                    onValueChange = { input ->
+                        if (input.all { it.isDigit() || it == '.' || it == ',' } && input.count { it == '.' || it == ',' } <= 1) {
+                            amountText = input
+                            error = null
+                        }
+                    },
+                    label = { Text("Monthly limit (0 to remove)") },
+                    prefix = { Text(symbol) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                error?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val amount = if (amountText.isBlank()) 0.0 else Money.parse(amountText)
+                    if (amount == null || !amount.isFinite() || amount < 0.0) {
+                        error = "Enter a valid amount."
+                    } else {
+                        onSave(categoryId, amount)
+                    }
+                },
+            ) { Text("Save") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        },
+    )
 }

@@ -119,3 +119,55 @@ enum class AppTheme(val key: String, val displayName: String) {
         fun fromKey(key: String?): AppTheme = entries.firstOrNull { it.key == key } ?: SYSTEM
     }
 }
+
+enum class RecurrenceFrequency(val key: String, val displayName: String) {
+    DAILY("daily", "Daily"),
+    WEEKLY("weekly", "Weekly"),
+    MONTHLY("monthly", "Monthly"),
+    YEARLY("yearly", "Yearly");
+
+    fun nextDate(from: LocalDate): LocalDate = when (this) {
+        DAILY -> from.plusDays(1)
+        WEEKLY -> from.plusWeeks(1)
+        MONTHLY -> from.plusMonths(1)
+        YEARLY -> from.plusYears(1)
+    }
+
+    companion object {
+        fun fromKey(key: String?): RecurrenceFrequency =
+            entries.firstOrNull { it.key == key } ?: MONTHLY
+    }
+}
+
+data class RecurringTransaction(
+    val id: String,
+    val title: String,
+    val amount: Double,
+    val categoryId: String,
+    val type: TransactionType,
+    val notes: String?,
+    val frequency: RecurrenceFrequency,
+    val nextDueDate: LocalDate,
+    val notifyWhenAdded: Boolean,
+    val enabled: Boolean,
+)
+
+data class CategoryBudget(
+    val id: String,
+    val monthKey: String,
+    val categoryId: String,
+    val amount: Double,
+)
+
+data class SavingsGoal(
+    val id: String,
+    val name: String,
+    val targetAmount: Double,
+    val savedAmount: Double,
+    val targetDate: LocalDate?,
+    val colorHex: String,
+    val iconKey: String,
+) {
+    val progress: Double
+        get() = if (targetAmount > 0) (savedAmount / targetAmount).coerceIn(0.0, 1.0) else 0.0
+}

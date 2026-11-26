@@ -39,6 +39,7 @@ import androidx.navigation.navArgument
 import com.innout.app.ui.screens.AnalyticsScreen
 import com.innout.app.ui.screens.CategoryManagementScreen
 import com.innout.app.ui.screens.HomeScreen
+import com.innout.app.ui.screens.RecurringScreen
 import com.innout.app.ui.screens.SettingsScreen
 import com.innout.app.ui.screens.TransactionFormScreen
 import com.innout.app.ui.screens.TransactionsScreen
@@ -49,6 +50,7 @@ private object Routes {
     const val TRANSACTIONS = "transactions"
     const val SETTINGS = "settings"
     const val CATEGORIES = "categories"
+    const val RECURRING = "recurring"
     const val FORM = "form/{id}"
     const val NEW_ID = "new"
 
@@ -155,10 +157,17 @@ fun InNOutApp(vm: MainViewModel, addRequest: Int) {
                 )
             }
             composable(Routes.SETTINGS) {
-                SettingsScreen(vm, onManageCategories = { nav.navigate(Routes.CATEGORIES) })
+                SettingsScreen(
+                    vm = vm,
+                    onManageCategories = { nav.navigate(Routes.CATEGORIES) },
+                    onManageRecurring = { nav.navigate(Routes.RECURRING) },
+                )
             }
             composable(Routes.CATEGORIES) {
                 CategoryManagementScreen(vm, onBack = { nav.popBackStack() })
+            }
+            composable(Routes.RECURRING) {
+                RecurringScreen(vm, onBack = { nav.popBackStack() })
             }
             composable(
                 route = Routes.FORM,

@@ -66,6 +66,15 @@ class SettingsStore(context: Context) {
     private val _lastUpdateCheckMillis = MutableStateFlow(prefs.getLong(KEY_LAST_UPDATE_CHECK_MILLIS, 0L))
     val lastUpdateCheckMillis: StateFlow<Long> = _lastUpdateCheckMillis.asStateFlow()
 
+    private val _dailyReminderEnabled = MutableStateFlow(prefs.getBoolean(KEY_DAILY_REMINDER_ENABLED, false))
+    val dailyReminderEnabled: StateFlow<Boolean> = _dailyReminderEnabled.asStateFlow()
+
+    private val _dailyReminderHour = MutableStateFlow(prefs.getInt(KEY_DAILY_REMINDER_HOUR, 20))
+    val dailyReminderHour: StateFlow<Int> = _dailyReminderHour.asStateFlow()
+
+    private val _dailyReminderMinute = MutableStateFlow(prefs.getInt(KEY_DAILY_REMINDER_MINUTE, 0))
+    val dailyReminderMinute: StateFlow<Int> = _dailyReminderMinute.asStateFlow()
+
     private val _catalog = MutableStateFlow(loadCatalog())
     val catalog: StateFlow<CategoryCatalog> = _catalog.asStateFlow()
 
@@ -133,6 +142,29 @@ class SettingsStore(context: Context) {
         prefs.edit().putLong(KEY_LAST_UPDATE_CHECK_MILLIS, timestampMillis).apply()
     }
 
+    fun setDailyReminderEnabled(enabled: Boolean) {
+        _dailyReminderEnabled.value = enabled
+        prefs.edit().putBoolean(KEY_DAILY_REMINDER_ENABLED, enabled).apply()
+    }
+
+    fun setDailyReminderTime(hour: Int, minute: Int) {
+        _dailyReminderHour.value = hour
+        _dailyReminderMinute.value = minute
+        prefs.edit()
+            .putInt(KEY_DAILY_REMINDER_HOUR, hour)
+            .putInt(KEY_DAILY_REMINDER_MINUTE, minute)
+            .apply()
+    }
+
+    fun readAlertedBudgetKeys(): Set<String> =
+        prefs.getStringSet(KEY_ALERTED_BUDGET_KEYS, emptySet())?.toSet() ?: emptySet()
+
+    fun addAlertedBudgetKeys(newKeys: Set<String>) {
+        if (newKeys.isEmpty()) return
+        val merged = readAlertedBudgetKeys() + newKeys
+        prefs.edit().putStringSet(KEY_ALERTED_BUDGET_KEYS, merged).apply()
+    }
+
     fun updateCatalog(state: CategoryCatalogState) {
         val catalog = CategoryCatalog(state)
         _catalog.value = catalog
@@ -157,6 +189,9 @@ class SettingsStore(context: Context) {
         _lastAutoBackupStatus.value = null
         _dismissedUpdateId.value = null
         _lastUpdateCheckMillis.value = 0L
+        _dailyReminderEnabled.value = false
+        _dailyReminderHour.value = 20
+        _dailyReminderMinute.value = 0
         _catalog.value = CategoryCatalog(CategoryCatalog.initialState())
     }
 
@@ -183,6 +218,10 @@ class SettingsStore(context: Context) {
         private const val KEY_LAST_AUTO_BACKUP_STATUS = "lastAutoBackupStatus"
         private const val KEY_DISMISSED_UPDATE_ID = "dismissedUpdateId"
         private const val KEY_LAST_UPDATE_CHECK_MILLIS = "lastUpdateCheckMillis"
+        private const val KEY_DAILY_REMINDER_ENABLED = "dailyReminderEnabled"
+        private const val KEY_DAILY_REMINDER_HOUR = "dailyReminderHour"
+        private const val KEY_DAILY_REMINDER_MINUTE = "dailyReminderMinute"
+        private const val KEY_ALERTED_BUDGET_KEYS = "alertedBudgetKeys"
         private const val KEY_CATALOG = "categoryCatalogState"
 
         /** Reads the currency without constructing a full store — used by the widget. */
