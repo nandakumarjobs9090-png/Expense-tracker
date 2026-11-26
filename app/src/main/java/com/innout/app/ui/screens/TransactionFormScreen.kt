@@ -1,5 +1,11 @@
 package com.innout.app.ui.screens
 
+import android.app.Activity
+import android.content.Intent
+import android.speech.RecognizerIntent
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -12,9 +18,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
@@ -39,18 +47,24 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.innout.app.MainViewModel
 import com.innout.app.data.Transaction
 import com.innout.app.data.TransactionType
+import com.innout.app.smart.AutoCategorizer
+import com.innout.app.smart.ReceiptScanner
+import com.innout.app.smart.TransactionTextParser
 import com.innout.app.ui.components.CategoryBadge
 import com.innout.app.ui.components.SectionCard
 import com.innout.app.util.Money
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -70,9 +84,12 @@ fun TransactionFormScreen(
     onClose: () -> Unit,
 ) {
     val existing = remember(transactionId) { transactionId?.let(vm::transaction) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val catalog by vm.catalog.collectAsStateWithLifecycle()
     val currency by vm.currency.collectAsStateWithLifecycle()
     val defaultCategory by vm.defaultCategoryId.collectAsStateWithLifecycle()
+    val learnedRules by vm.learnedCategoryRules.collectAsStateWithLifecycle()
 
     var typeKey by rememberSaveable { mutableStateOf(existing?.type?.key ?: TransactionType.EXPENSE.key) }
     var title by rememberSaveable { mutableStateOf(existing?.title.orEmpty()) }
@@ -80,11 +97,52 @@ fun TransactionFormScreen(
     var categoryId by rememberSaveable {
         mutableStateOf(existing?.categoryId ?: catalog.preferredCategoryId(defaultCategory))
     }
+    var categoryManuallySelected by rememberSaveable { mutableStateOf(existing != null) }
     var epochDay by rememberSaveable { mutableLongStateOf((existing?.localDate ?: LocalDate.now()).toEpochDay()) }
     var notes by rememberSaveable { mutableStateOf(existing?.notes.orEmpty()) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
     var showDatePicker by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+
+    val voiceLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spoken = result.data
+                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()
+                .orEmpty()
+            val parsed = TransactionTextParser.parseVoiceOrSharedText(spoken, learnedRules, catalog)
+            if (parsed != null) {
+                title = parsed.title
+                amountText = Money.editable(parsed.amount)
+                typeKey = parsed.type.key
+                parsed.categoryId?.let { categoryId = it }
+                error = null
+            } else {
+                Toast.makeText(context, "Could not detect an amount from \"$spoken\"", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    val receiptLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val parsed = ReceiptScanner.scanReceipt(context, uri, learnedRules, catalog)
+                if (parsed != null) {
+                    title = parsed.title
+                    amountText = Money.editable(parsed.amount)
+                    typeKey = parsed.type.key
+                    parsed.categoryId?.let { categoryId = it }
+                    error = null
+                } else {
+                    Toast.makeText(context, "Could not find a receipt total.", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
 
     val isEdit = existing != null
     val type = TransactionType.fromKey(typeKey)
@@ -135,6 +193,31 @@ fun TransactionFormScreen(
                         IconButton(onClick = { confirmDelete = true }) {
                             Icon(Icons.Filled.Delete, contentDescription = "Delete")
                         }
+                    } else {
+                        IconButton(
+                            onClick = {
+                                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                    putExtra(
+                                        RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                                        RecognizerIntent.LANGUAGE_MODEL_FREE_FORM,
+                                    )
+                                }
+                                vm.suppressLockOnce = true
+                                runCatching { voiceLauncher.launch(intent) }.onFailure {
+                                    Toast.makeText(context, "Voice input unavailable.", Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                        ) {
+                            Icon(Icons.Filled.Mic, contentDescription = "Voice entry")
+                        }
+                        IconButton(
+                            onClick = {
+                                vm.suppressLockOnce = true
+                                receiptLauncher.launch("image/*")
+                            },
+                        ) {
+                            Icon(Icons.Filled.CameraAlt, contentDescription = "Scan receipt")
+                        }
                     }
                 },
             )
@@ -161,7 +244,15 @@ fun TransactionFormScreen(
                 }
                 OutlinedTextField(
                     value = title,
-                    onValueChange = { title = it; error = null },
+                    onValueChange = { next ->
+                        title = next
+                        error = null
+                        if (!categoryManuallySelected) {
+                            AutoCategorizer.suggestCategoryId(next, learnedRules, catalog)?.let {
+                                categoryId = it
+                            }
+                        }
+                    },
                     label = { Text("Title") },
                     placeholder = { Text(if (type == TransactionType.EXPENSE) "Expense title" else "Income title") },
                     singleLine = true,
@@ -194,7 +285,10 @@ fun TransactionFormScreen(
                     for (category in catalog.categoriesForPicker(including = categoryId)) {
                         FilterChip(
                             selected = category.id == categoryId,
-                            onClick = { categoryId = category.id },
+                            onClick = {
+                                categoryId = category.id
+                                categoryManuallySelected = true
+                            },
                             label = { Text(category.displayName) },
                             leadingIcon = { CategoryBadge(category, size = 22.dp) },
                         )

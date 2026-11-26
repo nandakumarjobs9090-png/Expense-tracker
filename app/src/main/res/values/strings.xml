@@ -12,4 +12,5 @@
     <string name="shake_action_resume">Resume</string>
     <string name="shake_action_turn_off">Turn off</string>
     <string name="shake_fgs_subtype">Detects device shake gestures while the screen is unlocked to open the quick expense entry popup over other apps.</string>
+    <string name="notification_listener_label">IN N OUT Payment Auto-Capture</string>
 </resources>

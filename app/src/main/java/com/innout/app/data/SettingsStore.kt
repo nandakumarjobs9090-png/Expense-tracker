@@ -75,6 +75,28 @@ class SettingsStore(context: Context) {
     private val _dailyReminderMinute = MutableStateFlow(prefs.getInt(KEY_DAILY_REMINDER_MINUTE, 0))
     val dailyReminderMinute: StateFlow<Int> = _dailyReminderMinute.asStateFlow()
 
+    private val _learnedCategoryRules = MutableStateFlow(loadLearnedRules())
+    val learnedCategoryRules: StateFlow<Map<String, String>> = _learnedCategoryRules.asStateFlow()
+
+    private val _favouriteCategoryIds = MutableStateFlow(loadFavouriteIds())
+    val favouriteCategoryIds: StateFlow<List<String>> = _favouriteCategoryIds.asStateFlow()
+
+    private val _quickAmounts = MutableStateFlow(loadQuickAmounts())
+    val quickAmounts: StateFlow<List<Double>> = _quickAmounts.asStateFlow()
+
+    private val _lastQuickTransactionId = MutableStateFlow(prefs.getString(KEY_LAST_QUICK_TX_ID, null))
+    val lastQuickTransactionId: StateFlow<String?> = _lastQuickTransactionId.asStateFlow()
+
+    private val _autoCaptureNotificationsEnabled = MutableStateFlow(
+        prefs.getBoolean(KEY_AUTO_CAPTURE_NOTIFICATIONS, false)
+    )
+    val autoCaptureNotificationsEnabled: StateFlow<Boolean> = _autoCaptureNotificationsEnabled.asStateFlow()
+
+    private val _autoCaptureSmsEnabled = MutableStateFlow(
+        prefs.getBoolean(KEY_AUTO_CAPTURE_SMS, false)
+    )
+    val autoCaptureSmsEnabled: StateFlow<Boolean> = _autoCaptureSmsEnabled.asStateFlow()
+
     private val _catalog = MutableStateFlow(loadCatalog())
     val catalog: StateFlow<CategoryCatalog> = _catalog.asStateFlow()
 
@@ -165,6 +187,40 @@ class SettingsStore(context: Context) {
         prefs.edit().putStringSet(KEY_ALERTED_BUDGET_KEYS, merged).apply()
     }
 
+    fun setLearnedCategoryRules(rules: Map<String, String>) {
+        _learnedCategoryRules.value = rules
+        prefs.edit().putString(KEY_LEARNED_RULES, json.encodeToString(rules)).apply()
+    }
+
+    fun toggleFavouriteCategory(categoryId: String) {
+        val current = _favouriteCategoryIds.value.toMutableList()
+        if (categoryId in current) current.remove(categoryId) else current.add(categoryId)
+        _favouriteCategoryIds.value = current
+        prefs.edit().putString(KEY_FAVOURITE_CATEGORIES, json.encodeToString(current)).apply()
+    }
+
+    fun setQuickAmounts(amounts: List<Double>) {
+        val cleaned = amounts.filter { it > 0.0 && it.isFinite() }.distinct()
+        val finalAmounts = if (cleaned.isEmpty()) DEFAULT_QUICK_AMOUNTS else cleaned
+        _quickAmounts.value = finalAmounts
+        prefs.edit().putString(KEY_QUICK_AMOUNTS, json.encodeToString(finalAmounts)).apply()
+    }
+
+    fun setLastQuickTransactionId(id: String?) {
+        _lastQuickTransactionId.value = id
+        prefs.edit().putString(KEY_LAST_QUICK_TX_ID, id).apply()
+    }
+
+    fun setAutoCaptureNotificationsEnabled(enabled: Boolean) {
+        _autoCaptureNotificationsEnabled.value = enabled
+        prefs.edit().putBoolean(KEY_AUTO_CAPTURE_NOTIFICATIONS, enabled).apply()
+    }
+
+    fun setAutoCaptureSmsEnabled(enabled: Boolean) {
+        _autoCaptureSmsEnabled.value = enabled
+        prefs.edit().putBoolean(KEY_AUTO_CAPTURE_SMS, enabled).apply()
+    }
+
     fun updateCatalog(state: CategoryCatalogState) {
         val catalog = CategoryCatalog(state)
         _catalog.value = catalog
@@ -192,7 +248,29 @@ class SettingsStore(context: Context) {
         _dailyReminderEnabled.value = false
         _dailyReminderHour.value = 20
         _dailyReminderMinute.value = 0
+        _learnedCategoryRules.value = emptyMap()
+        _favouriteCategoryIds.value = emptyList()
+        _quickAmounts.value = DEFAULT_QUICK_AMOUNTS
+        _lastQuickTransactionId.value = null
+        _autoCaptureNotificationsEnabled.value = false
+        _autoCaptureSmsEnabled.value = false
         _catalog.value = CategoryCatalog(CategoryCatalog.initialState())
+    }
+
+    private fun loadLearnedRules(): Map<String, String> {
+        val raw = prefs.getString(KEY_LEARNED_RULES, null) ?: return emptyMap()
+        return runCatching { json.decodeFromString<Map<String, String>>(raw) }.getOrDefault(emptyMap())
+    }
+
+    private fun loadFavouriteIds(): List<String> {
+        val raw = prefs.getString(KEY_FAVOURITE_CATEGORIES, null) ?: return emptyList()
+        return runCatching { json.decodeFromString<List<String>>(raw) }.getOrDefault(emptyList())
+    }
+
+    private fun loadQuickAmounts(): List<Double> {
+        val raw = prefs.getString(KEY_QUICK_AMOUNTS, null) ?: return DEFAULT_QUICK_AMOUNTS
+        return runCatching { json.decodeFromString<List<Double>>(raw) }
+            .getOrNull()?.takeIf { it.isNotEmpty() } ?: DEFAULT_QUICK_AMOUNTS
     }
 
     private fun loadCatalog(): CategoryCatalog {
@@ -222,7 +300,15 @@ class SettingsStore(context: Context) {
         private const val KEY_DAILY_REMINDER_HOUR = "dailyReminderHour"
         private const val KEY_DAILY_REMINDER_MINUTE = "dailyReminderMinute"
         private const val KEY_ALERTED_BUDGET_KEYS = "alertedBudgetKeys"
+        private const val KEY_LEARNED_RULES = "learnedCategoryRules"
+        private const val KEY_FAVOURITE_CATEGORIES = "favouriteCategoryIDs"
+        private const val KEY_QUICK_AMOUNTS = "quickAmounts"
+        private const val KEY_LAST_QUICK_TX_ID = "lastQuickTransactionID"
+        private const val KEY_AUTO_CAPTURE_NOTIFICATIONS = "autoCaptureNotifications"
+        private const val KEY_AUTO_CAPTURE_SMS = "autoCaptureSms"
         private const val KEY_CATALOG = "categoryCatalogState"
+
+        val DEFAULT_QUICK_AMOUNTS: List<Double> = listOf(50.0, 100.0, 250.0, 500.0, 1000.0)
 
         /** Reads the currency without constructing a full store — used by the widget. */
         fun readCurrency(context: Context): String =
@@ -234,5 +320,17 @@ class SettingsStore(context: Context) {
             context.applicationContext
                 .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .getBoolean(KEY_SHAKE_ENABLED, false)
+
+        fun readAutoCaptureSmsEnabled(context: Context): Boolean =
+            context.applicationContext
+                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .getBoolean(KEY_AUTO_CAPTURE_SMS, false)
+
+        fun readFavouriteCategoryIds(context: Context): List<String> {
+            val raw = context.applicationContext
+                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .getString(KEY_FAVOURITE_CATEGORIES, null) ?: return emptyList()
+            return runCatching { Json.decodeFromString<List<String>>(raw) }.getOrDefault(emptyList())
+        }
     }
 }

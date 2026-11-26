@@ -3,6 +3,7 @@ package com.innout.app.data
 import android.content.Context
 import androidx.glance.appwidget.updateAll
 import com.innout.app.notifications.NotificationHelper
+import com.innout.app.smart.AutoCategorizer
 import com.innout.app.util.Money
 import com.innout.app.widget.InNOutWidget
 import kotlinx.coroutines.Dispatchers
@@ -39,9 +40,21 @@ class InNOutRepository private constructor(context: Context) {
 
     suspend fun save(transaction: Transaction) {
         dao.upsertTransaction(transaction.toEntity())
+        val updatedRules = AutoCategorizer.learn(
+            merchantOrTitle = transaction.title,
+            categoryId = transaction.categoryId,
+            catalog = settings.catalog.value,
+            existingRules = settings.learnedCategoryRules.value,
+        )
+        if (updatedRules != settings.learnedCategoryRules.value) {
+            settings.setLearnedCategoryRules(updatedRules)
+        }
         refreshWidget()
         evaluateBudgetAlerts()
     }
+
+    suspend fun transactionById(id: String): Transaction? =
+        dao.getTransactions().firstOrNull { it.id == id }?.toDomain()
 
     suspend fun delete(ids: List<String>) {
         dao.deleteTransactions(ids)

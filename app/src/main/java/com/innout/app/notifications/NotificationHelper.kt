@@ -111,4 +111,36 @@ object NotificationHelper {
 
         mgr.notify(DAILY_REMINDER_ID, notification)
     }
+
+    fun postCapturedTransaction(
+        context: Context,
+        tx: Transaction,
+        categoryName: String,
+        currencyCode: String,
+        sourceLabel: String,
+    ) {
+        if (!canPost(context)) return
+        val mgr = manager(context) ?: return
+
+        val editIntent = Intent(context, QuickAddActivity::class.java)
+            .putExtra(QuickAddActivity.EXTRA_EDIT_TRANSACTION_ID, tx.id)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            tx.id.hashCode(),
+            editIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_shortcut_add)
+            .setContentTitle("Captured from $sourceLabel · $categoryName")
+            .setContentText("${tx.title} · ${Money.format(tx.amount, currencyCode)} (tap to edit or undo)")
+            .setAutoCancel(true)
+            .setContentIntent(pendingIntent)
+            .build()
+
+        mgr.notify(tx.id.hashCode(), notification)
+    }
 }

@@ -2,6 +2,7 @@ package com.innout.app.widget
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -30,6 +31,7 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.innout.app.MainActivity
+import com.innout.app.QuickAddActivity
 import com.innout.app.data.AnalyticsCalculator
 import com.innout.app.data.InNOutRepository
 import com.innout.app.data.SettingsStore
@@ -39,6 +41,12 @@ import java.time.Month
 import java.time.format.TextStyle as JavaTextStyle
 import java.util.Locale
 import kotlin.math.abs
+
+private data class WidgetCategoryButton(
+    val id: String,
+    val label: String,
+    val colorInt: Int,
+)
 
 /** What the widget shows. Computed once per refresh so the composable stays dumb. */
 private data class WidgetData(
@@ -51,11 +59,12 @@ private data class WidgetData(
     val budgetFraction: Float,
     val budgetLine: String?,
     val overBudget: Boolean,
+    val quickCategories: List<WidgetCategoryButton>,
 )
 
 /**
  * Home-screen widget: this month's net cashflow, income vs. spending, budget progress,
- * and a button that opens the add-transaction form.
+ * a "+ Add" button, and one-tap category shortcut buttons to open [QuickAddActivity].
  */
 class InNOutWidget : GlanceAppWidget() {
 
@@ -96,6 +105,19 @@ class InNOutWidget : GlanceAppWidget() {
             }
         }
 
+        val visible = repository.settings.catalog.value.visibleCategories
+        val favIds = SettingsStore.readFavouriteCategoryIds(context).toSet()
+        val ordered = visible.filter { it.id in favIds } + visible.filter { it.id !in favIds }
+        val quickButtons = ordered.take(4).map { cat ->
+            val parsedColor = runCatching { android.graphics.Color.parseColor(cat.colorHex) }
+                .getOrDefault(0xFF0A84FF.toInt())
+            WidgetCategoryButton(
+                id = cat.id,
+                label = cat.displayName.take(9),
+                colorInt = parsedColor,
+            )
+        }
+
         return WidgetData(
             monthTitle = "${Month.of(today.monthValue).getDisplayName(JavaTextStyle.FULL, Locale.getDefault())} ${today.year}",
             net = (if (net < 0) "−" else "") + Money.format(abs(net), currency),
@@ -106,6 +128,7 @@ class InNOutWidget : GlanceAppWidget() {
             budgetFraction = fraction,
             budgetLine = budgetLine,
             overBudget = over,
+            quickCategories = quickButtons,
         )
     }
 }
@@ -165,7 +188,7 @@ private fun WidgetContent(context: Context, data: WidgetData) {
             text = data.net,
             style = TextStyle(
                 color = if (data.netIsNegative) ExpenseRed else GlanceTheme.colors.onSurface,
-                fontSize = 26.sp,
+                fontSize = 24.sp,
                 fontWeight = FontWeight.Bold,
             ),
         )
@@ -174,7 +197,7 @@ private fun WidgetContent(context: Context, data: WidgetData) {
             style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 11.sp),
         )
 
-        Spacer(GlanceModifier.height(8.dp))
+        Spacer(GlanceModifier.height(6.dp))
 
         Row(modifier = GlanceModifier.fillMaxWidth()) {
             Column(modifier = GlanceModifier.defaultWeight()) {
@@ -194,7 +217,7 @@ private fun WidgetContent(context: Context, data: WidgetData) {
         }
 
         if (data.budgetLine != null) {
-            Spacer(GlanceModifier.height(10.dp))
+            Spacer(GlanceModifier.height(8.dp))
             LinearProgressIndicator(
                 progress = data.budgetFraction,
                 modifier = GlanceModifier.fillMaxWidth().height(6.dp),
@@ -210,6 +233,39 @@ private fun WidgetContent(context: Context, data: WidgetData) {
                         fontSize = 11.sp,
                     ),
                 )
+            }
+        }
+
+        if (data.quickCategories.isNotEmpty()) {
+            Spacer(GlanceModifier.height(8.dp))
+            Row(modifier = GlanceModifier.fillMaxWidth()) {
+                data.quickCategories.forEachIndexed { index, cat ->
+                    if (index > 0) Spacer(GlanceModifier.width(6.dp))
+                    val catIntent = Intent(context, QuickAddActivity::class.java).apply {
+                        this.data = Uri.parse("innout://quickadd/${cat.id}")
+                        putExtra(QuickAddActivity.EXTRA_CATEGORY_ID, cat.id)
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    Box(
+                        modifier = GlanceModifier
+                            .defaultWeight()
+                            .background(ColorProvider(Color(cat.colorInt)))
+                            .cornerRadius(10.dp)
+                            .padding(horizontal = 4.dp, vertical = 6.dp)
+                            .clickable(actionStartActivity(catIntent)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = cat.label,
+                            maxLines = 1,
+                            style = TextStyle(
+                                color = ColorProvider(Color.White),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                        )
+                    }
+                }
             }
         }
     }

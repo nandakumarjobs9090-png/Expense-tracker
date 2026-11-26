@@ -80,6 +80,7 @@ dependencies {
     implementation(libs.androidx.fragment.ktx)
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidx.documentfile)
+    implementation(libs.mlkit.text.recognition)
 
     testImplementation(libs.junit)
 }

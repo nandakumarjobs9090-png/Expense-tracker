@@ -10,8 +10,15 @@ Built with Kotlin, Jetpack Compose (Material 3), Room, WorkManager, BiometricPro
 - **Recurring Transactions:** Schedule daily, weekly, monthly, or yearly rules (rent, subscriptions, salary) with optional notifications when entries are added automatically.
 - **Savings Goals & Month-End Forecast:** Track savings goals with contributions and target dates, plus a live month-end spend/net savings projection on Home.
 - **Daily Evening Reminder:** Opt-in reminder at a configurable evening time if no transactions were logged that day.
+- **Smart Capture & Auto-Categorisation:**
+  - Opt-in **Notification auto-capture** (`NotificationListenerService`) and **Bank/UPI SMS auto-capture** (`RECEIVE_SMS`).
+  - Learns merchant-to-category mappings automatically (plus built-in defaults like `"Swiggy"` → Eating Out).
+  - **Voice entry** and **Receipt OCR scan** (on-device ML Kit Text Recognition) in Quick Add and the transaction form.
+  - **Share-sheet integration:** Share payment text or receipt images from other apps directly into **IN N OUT**.
+- **Quick Add Enhancements:** Quick-amount chips, long-press favourite category chips, and one-tap **Undo / Edit** of the last quick entry.
 - **Analytics:** Cashflow overview, category breakdown, 6-month trends, spending patterns, and suggested budgets.
 - **Quick Add (Shake & Quick Settings Tile):** Shake your phone 3 times while the screen is on and unlocked (or tap the **Quick add** Quick Settings tile) to log an entry over any app without opening the main app.
+- **Home-Screen Widget:** Glance widget showing monthly net cashflow, income vs. spent, budget progress, `+ Add`, and one-tap **category shortcut buttons**.
 - **Scheduled Automatic Backup:** Pick a local or Google Drive folder via Android's storage picker for daily or weekly automatic JSON backups (plus one-tap manual snapshot).
 - **Biometric App Lock:** Protect financial data with fingerprint, face, or device PIN on launch and resume.
 - **CSV & Monthly PDF Reports:** Export or share full CSV ledgers and formatted monthly PDF reports.

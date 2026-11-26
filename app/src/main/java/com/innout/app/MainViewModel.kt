@@ -66,6 +66,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val dailyReminderEnabled: StateFlow<Boolean> = settings.dailyReminderEnabled
     val dailyReminderHour: StateFlow<Int> = settings.dailyReminderHour
     val dailyReminderMinute: StateFlow<Int> = settings.dailyReminderMinute
+    val learnedCategoryRules: StateFlow<Map<String, String>> = settings.learnedCategoryRules
+    val favouriteCategoryIds: StateFlow<List<String>> = settings.favouriteCategoryIds
+    val quickAmounts: StateFlow<List<Double>> = settings.quickAmounts
+    val autoCaptureNotificationsEnabled: StateFlow<Boolean> = settings.autoCaptureNotificationsEnabled
+    val autoCaptureSmsEnabled: StateFlow<Boolean> = settings.autoCaptureSmsEnabled
 
     val catalog: StateFlow<CategoryCatalog> = settings.catalog
     val currency: StateFlow<String> = settings.currency
@@ -205,6 +210,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         settings.setDailyReminderTime(hour, minute)
         DailyReminderScheduler.sync(getApplication(), enabled, hour, minute)
     }
+
+    // ---- smart capture & quick controls ----
+
+    fun setAutoCaptureNotificationsEnabled(enabled: Boolean) = settings.setAutoCaptureNotificationsEnabled(enabled)
+    fun setAutoCaptureSmsEnabled(enabled: Boolean) = settings.setAutoCaptureSmsEnabled(enabled)
+    fun setQuickAmounts(amounts: List<Double>) = settings.setQuickAmounts(amounts)
+    fun removeLearnedRule(keyword: String) =
+        settings.setLearnedCategoryRules(settings.learnedCategoryRules.value - keyword)
+    fun clearLearnedRules() = settings.setLearnedCategoryRules(emptyMap())
 
     // ---- settings ----
 

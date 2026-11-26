@@ -21,12 +21,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -52,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.documentfile.provider.DocumentFile
 import androidx.fragment.app.FragmentActivity
@@ -101,6 +105,10 @@ fun SettingsScreen(
     val dailyReminderEnabled by vm.dailyReminderEnabled.collectAsStateWithLifecycle()
     val dailyReminderHour by vm.dailyReminderHour.collectAsStateWithLifecycle()
     val dailyReminderMinute by vm.dailyReminderMinute.collectAsStateWithLifecycle()
+    val learnedRules by vm.learnedCategoryRules.collectAsStateWithLifecycle()
+    val quickAmounts by vm.quickAmounts.collectAsStateWithLifecycle()
+    val autoCaptureNotifications by vm.autoCaptureNotificationsEnabled.collectAsStateWithLifecycle()
+    val autoCaptureSms by vm.autoCaptureSmsEnabled.collectAsStateWithLifecycle()
     var confirmReset by rememberSaveable { mutableStateOf(false) }
     var showMissingPermissions by rememberSaveable { mutableStateOf(false) }
     var permissionRefreshTick by remember { mutableIntStateOf(0) }
@@ -108,6 +116,29 @@ fun SettingsScreen(
     var biometricMessage by remember { mutableStateOf<String?>(null) }
     var showReminderTimePicker by remember { mutableStateOf(false) }
     var reminderPermissionNote by remember { mutableStateOf<String?>(null) }
+    var smsPermissionNote by remember { mutableStateOf<String?>(null) }
+    var showLearnedRulesDialog by remember { mutableStateOf(false) }
+    var showQuickAmountsDialog by remember { mutableStateOf(false) }
+
+    val smsPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            smsPermissionNote = null
+            vm.setAutoCaptureSmsEnabled(true)
+        } else {
+            smsPermissionNote = "SMS permission is required to read bank/UPI transaction alerts."
+        }
+    }
+
+    val notificationAccessLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        permissionRefreshTick++
+        if (hasNotificationListenerAccess(context)) {
+            vm.setAutoCaptureNotificationsEnabled(true)
+        }
+    }
 
     val reminderPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -496,6 +527,120 @@ fun SettingsScreen(
                 }
             }
 
+            SectionCard(title = "Smart Capture & Rules") {
+                val hasNotifAccess = remember(permissionRefreshTick) { hasNotificationListenerAccess(context) }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text("Auto-capture from notifications", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            "Log payment app & bank notifications automatically",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = autoCaptureNotifications && hasNotifAccess,
+                        onCheckedChange = { checked ->
+                            if (!checked) {
+                                vm.setAutoCaptureNotificationsEnabled(false)
+                            } else if (hasNotifAccess) {
+                                vm.setAutoCaptureNotificationsEnabled(true)
+                            } else {
+                                vm.suppressLockOnce = true
+                                runCatching {
+                                    notificationAccessLauncher.launch(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                                }
+                            }
+                        },
+                    )
+                }
+                if (autoCaptureNotifications && !hasNotifAccess) {
+                    TextButton(
+                        onClick = {
+                            vm.suppressLockOnce = true
+                            runCatching {
+                                notificationAccessLauncher.launch(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                            }
+                        },
+                    ) { Text("Grant Notification Access") }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text("Auto-capture from bank SMS", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            "Read bank/UPI debit and credit SMS messages on-device",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = autoCaptureSms,
+                        onCheckedChange = { checked ->
+                            if (!checked) {
+                                smsPermissionNote = null
+                                vm.setAutoCaptureSmsEnabled(false)
+                            } else if (hasSmsPermission(context)) {
+                                smsPermissionNote = null
+                                vm.setAutoCaptureSmsEnabled(true)
+                            } else {
+                                vm.suppressLockOnce = true
+                                smsPermissionLauncher.launch(Manifest.permission.RECEIVE_SMS)
+                            }
+                        },
+                    )
+                }
+                smsPermissionNote?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showQuickAmountsDialog = true },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Quick-amount chips", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            quickAmounts.joinToString(", ") {
+                                if (it % 1.0 == 0.0) it.toLong().toString() else it.toString()
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showLearnedRulesDialog = true },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Auto-categorisation rules", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            "${learnedRules.size} learned merchant rule${if (learnedRules.size == 1) "" else "s"}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+                }
+            }
+
             SectionCard(title = "Reports") {
                 MonthSwitcher(
                     month = reportMonth,
@@ -678,6 +823,96 @@ fun SettingsScreen(
             },
         )
     }
+
+    if (showQuickAmountsDialog) {
+        var text by rememberSaveable {
+            mutableStateOf(
+                quickAmounts.joinToString(", ") {
+                    if (it % 1.0 == 0.0) it.toLong().toString() else it.toString()
+                }
+            )
+        }
+        AlertDialog(
+            onDismissRequest = { showQuickAmountsDialog = false },
+            title = { Text("Quick-amount chips") },
+            text = {
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    label = { Text("Comma-separated amounts") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val parsed = text.split(',')
+                            .mapNotNull { it.trim().toDoubleOrNull() }
+                            .filter { it > 0.0 && it.isFinite() }
+                        if (parsed.isNotEmpty()) {
+                            vm.setQuickAmounts(parsed)
+                        }
+                        showQuickAmountsDialog = false
+                    },
+                ) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showQuickAmountsDialog = false }) { Text("Cancel") }
+            },
+        )
+    }
+
+    if (showLearnedRulesDialog) {
+        AlertDialog(
+            onDismissRequest = { showLearnedRulesDialog = false },
+            title = { Text("Learned merchant rules") },
+            text = {
+                if (learnedRules.isEmpty()) {
+                    Text(
+                        "Rules are learned automatically as you save transactions (e.g. Swiggy → Eating Out).",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                } else {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.verticalScroll(rememberScrollState()),
+                    ) {
+                        learnedRules.entries.sortedBy { it.key }.forEach { (keyword, catId) ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    "$keyword → ${catalog.category(catId).displayName}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                IconButton(onClick = { vm.removeLearnedRule(keyword) }) {
+                                    Icon(Icons.Filled.Delete, contentDescription = "Delete rule")
+                                }
+                            }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showLearnedRulesDialog = false }) { Text("Done") }
+            },
+            dismissButton = {
+                if (learnedRules.isNotEmpty()) {
+                    TextButton(
+                        onClick = {
+                            vm.clearLearnedRules()
+                            showLearnedRulesDialog = false
+                        },
+                    ) { Text("Clear all", color = MaterialTheme.colorScheme.error) }
+                }
+            },
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -726,6 +961,13 @@ private fun hasOverlayPermission(context: Context): Boolean =
 private fun hasBatteryOptimizationExemption(context: Context): Boolean =
     context.getSystemService(PowerManager::class.java)
         ?.isIgnoringBatteryOptimizations(context.packageName) == true
+
+private fun hasNotificationListenerAccess(context: Context): Boolean =
+    NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
+
+private fun hasSmsPermission(context: Context): Boolean =
+    ContextCompat.checkSelfPermission(context, Manifest.permission.RECEIVE_SMS) ==
+        PackageManager.PERMISSION_GRANTED
 
 private fun missingQuickAddPermissions(context: Context): List<String> = buildList {
     if (!hasNotificationPermission(context)) add("Notifications")
