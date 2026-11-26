@@ -342,7 +342,7 @@ private fun QuickAddSheet(
 
     val galleryLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
-    ) { uri -> uri?.let(::handleReceiptUri) }
+    ) { uri -> uri?.let { handleReceiptUri(it) } }
 
     val cameraLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.TakePicture()

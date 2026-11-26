@@ -28,7 +28,14 @@ jobs:
         run: chmod +x gradlew
 
       - name: Run unit tests and build debug APK
-        run: ./gradlew testDebugUnitTest assembleDebug
+        run: |
+          set -o pipefail
+          ./gradlew testDebugUnitTest assembleDebug --console=plain 2>&1 | tee gradle_build.log || {
+            grep -E "^e: |FAILURE:|Exception|AssertionError|FAILED" gradle_build.log | head -n 20 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+            exit 1
+          }
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
