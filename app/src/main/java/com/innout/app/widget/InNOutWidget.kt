@@ -261,7 +261,7 @@ private fun WidgetContent(context: Context, data: WidgetData) {
                             style = TextStyle(
                                 color = ColorProvider(Color.White),
                                 fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
+                                fontWeight = FontWeight.Medium,
                             ),
                         )
                     }
