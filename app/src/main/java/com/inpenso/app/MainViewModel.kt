@@ -11,6 +11,7 @@ import com.inpenso.app.data.CategoryCatalog
 import com.inpenso.app.data.InpensoRepository
 import com.inpenso.app.data.Transaction
 import com.inpenso.app.data.TransactionFilters
+import com.inpenso.app.shake.ShakeSensitivity
 import com.inpenso.app.util.Money
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -46,6 +47,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val currency: StateFlow<String> = settings.currency
     val theme: StateFlow<AppTheme> = settings.theme
     val defaultCategoryId: StateFlow<String> = settings.defaultCategoryId
+    val shakeEnabled: StateFlow<Boolean> = settings.shakeEnabled
+    val shakeSensitivity: StateFlow<ShakeSensitivity> = settings.shakeSensitivity
 
     /** Month shown on the Analytics tab. */
     private val _analyticsMonth = MutableStateFlow(YearMonth.now())
@@ -134,6 +137,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setCurrency(code: String) = settings.setCurrency(code)
     fun setTheme(theme: AppTheme) = settings.setTheme(theme)
     fun setDefaultCategory(id: String) = settings.setDefaultCategoryId(id)
+    fun setShakeEnabled(enabled: Boolean) = settings.setShakeEnabled(enabled)
+    fun setShakeSensitivity(sensitivity: ShakeSensitivity) = settings.setShakeSensitivity(sensitivity)
     fun updateCatalog(transform: (CategoryCatalog) -> com.inpenso.app.data.CategoryCatalogState) {
         settings.updateCatalog(transform(settings.catalog.value))
     }

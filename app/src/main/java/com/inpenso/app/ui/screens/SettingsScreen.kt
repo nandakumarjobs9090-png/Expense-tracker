@@ -1,5 +1,14 @@
 package com.inpenso.app.ui.screens
 
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -13,10 +22,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -25,33 +34,130 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.inpenso.app.BuildConfig
 import com.inpenso.app.MainViewModel
 import com.inpenso.app.data.AppTheme
 import com.inpenso.app.data.availableCurrencies
+import com.inpenso.app.shake.ShakeSensitivity
+import com.inpenso.app.shake.ShakeService
 import com.inpenso.app.ui.components.CategoryBadge
 import com.inpenso.app.ui.components.SectionCard
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(vm: MainViewModel, onManageCategories: () -> Unit) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val currency by vm.currency.collectAsStateWithLifecycle()
     val theme by vm.theme.collectAsStateWithLifecycle()
     val catalog by vm.catalog.collectAsStateWithLifecycle()
     val defaultCategoryId by vm.defaultCategoryId.collectAsStateWithLifecycle()
+    val shakeEnabled by vm.shakeEnabled.collectAsStateWithLifecycle()
+    val shakeSensitivity by vm.shakeSensitivity.collectAsStateWithLifecycle()
     var confirmReset by rememberSaveable { mutableStateOf(false) }
+    var showMissingPermissions by rememberSaveable { mutableStateOf(false) }
+    var permissionRefreshTick by remember { mutableIntStateOf(0) }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                permissionRefreshTick++
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val missingPermissions = remember(permissionRefreshTick) {
+        missingQuickAddPermissions(context)
+    }
+
+    val stepRunner = remember {
+        object {
+            var run: () -> Unit = {}
+        }
+    }
+
+    val notificationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        permissionRefreshTick++
+        if (granted) {
+            stepRunner.run()
+        } else {
+            showMissingPermissions = true
+        }
+    }
+
+    val overlayLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        permissionRefreshTick++
+        if (hasOverlayPermission(context)) {
+            stepRunner.run()
+        } else {
+            showMissingPermissions = true
+        }
+    }
+
+    val batteryLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        permissionRefreshTick++
+        if (hasBatteryOptimizationExemption(context)) {
+            stepRunner.run()
+        } else {
+            showMissingPermissions = true
+        }
+    }
+
+    stepRunner.run = {
+        when {
+            !hasNotificationPermission(context) -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
+            !hasOverlayPermission(context) -> {
+                val intent = Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:${context.packageName}"),
+                )
+                overlayLauncher.launch(intent)
+            }
+            !hasBatteryOptimizationExemption(context) -> {
+                launchBatteryOptimizationRequest(context) { intent ->
+                    batteryLauncher.launch(intent)
+                }
+            }
+            else -> {
+                showMissingPermissions = false
+                vm.setShakeEnabled(true)
+                ShakeService.start(context)
+            }
+        }
+    }
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
@@ -76,6 +182,77 @@ fun SettingsScreen(vm: MainViewModel, onManageCategories: () -> Unit) {
                             selected = option == theme,
                             onClick = { vm.setTheme(option) },
                             shape = SegmentedButtonDefaults.itemShape(index, AppTheme.entries.size),
+                        ) { Text(option.displayName) }
+                    }
+                }
+            }
+
+            SectionCard(title = "Quick add") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text("Shake to add expense", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            "Open the quick entry popup over any app by shaking your phone",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = shakeEnabled,
+                        onCheckedChange = { checked ->
+                            if (checked) {
+                                showMissingPermissions = true
+                                stepRunner.run()
+                            } else {
+                                showMissingPermissions = false
+                                vm.setShakeEnabled(false)
+                                ShakeService.stop(context)
+                            }
+                        },
+                    )
+                }
+
+                if ((showMissingPermissions || shakeEnabled) && missingPermissions.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = "Missing required permissions: ${missingPermissions.joinToString(", ")}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(onClick = { stepRunner.run() }) {
+                                Text("Grant permissions")
+                            }
+                            if (!hasNotificationPermission(context)) {
+                                TextButton(
+                                    onClick = {
+                                        val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                        runCatching { context.startActivity(intent) }
+                                    },
+                                ) {
+                                    Text("Notification settings")
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Text(
+                    "Sensitivity",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                    ShakeSensitivity.entries.forEachIndexed { index, option ->
+                        SegmentedButton(
+                            selected = option == shakeSensitivity,
+                            onClick = { vm.setShakeSensitivity(option) },
+                            shape = SegmentedButtonDefaults.itemShape(index, ShakeSensitivity.entries.size),
                         ) { Text(option.displayName) }
                     }
                 }
@@ -209,5 +386,34 @@ private fun DropdownField(
                 )
             }
         }
+    }
+}
+
+private fun hasNotificationPermission(context: Context): Boolean =
+    Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+        PackageManager.PERMISSION_GRANTED
+
+private fun hasOverlayPermission(context: Context): Boolean =
+    Settings.canDrawOverlays(context)
+
+private fun hasBatteryOptimizationExemption(context: Context): Boolean =
+    context.getSystemService(PowerManager::class.java)
+        ?.isIgnoringBatteryOptimizations(context.packageName) == true
+
+private fun missingQuickAddPermissions(context: Context): List<String> = buildList {
+    if (!hasNotificationPermission(context)) add("Notifications")
+    if (!hasOverlayPermission(context)) add("Display over other apps")
+    if (!hasBatteryOptimizationExemption(context)) add("Battery optimisation exemption")
+}
+
+@SuppressLint("BatteryLife")
+private fun launchBatteryOptimizationRequest(context: Context, launch: (Intent) -> Unit) {
+    val directIntent = Intent(
+        Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+        Uri.parse("package:${context.packageName}"),
+    )
+    runCatching { launch(directIntent) }.onFailure {
+        runCatching { launch(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
     }
 }
