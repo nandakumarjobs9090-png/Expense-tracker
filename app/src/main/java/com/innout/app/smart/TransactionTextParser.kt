@@ -45,7 +45,12 @@ object TransactionTextParser {
     private val plainNumberRegex = Regex("""\b([0-9]+(?:,[0-9]{3})*(?:\.[0-9]{1,2})?)\b""")
 
     private val merchantConnectorRegex = Regex(
-        """(?:at|to|via|from|on|towards|for|info[:\s]+|vpa[:\s]+)\s+([A-Za-z0-9][A-Za-z0-9 &._'-]{1,40})""",
+        """\b(?:at|to|via|from|on|towards|for|info[:\s]+|vpa[:\s]+)\s+([A-Za-z0-9][A-Za-z0-9 &._'/-]{0,40}?)(?=\s+(?:at|to|via|from|on|towards|for|ref|avl|bal|upi|dated|if)\b|[.,;\n]|$)""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    private val genericAccountPrefixRegex = Regex(
+        """^(?:a/c|ac|acct|account|your\s+a/c|your\s+ac|your\s+account|my\s+account|card|xx\d+|x+\d+)\b""",
         RegexOption.IGNORE_CASE,
     )
 
@@ -189,17 +194,19 @@ object TransactionTextParser {
             .maxOrNull()
 
     private fun extractMerchant(text: String, sender: String?): String {
-        val match = merchantConnectorRegex.find(text)
-        val raw = match?.groupValues?.getOrNull(1).orEmpty()
-            .substringBefore(" on ")
-            .substringBefore(" via ")
-            .substringBefore(" Ref")
-            .substringBefore(" ref")
-            .substringBefore(" Avl")
-            .substringBefore(" Bal")
-            .trim()
-            .trimEnd('.', ',', '-', ':')
-        if (raw.length >= 2) return raw.take(40)
+        val candidates = merchantConnectorRegex.findAll(text)
+            .map { match ->
+                match.groupValues[1]
+                    .trim()
+                    .trimEnd('.', ',', '-', ':')
+            }
+            .filter { candidate ->
+                candidate.length >= 2 &&
+                    !genericAccountPrefixRegex.containsMatchIn(candidate) &&
+                    !candidate.matches(Regex("""\d{1,2}[-/]\d{1,2}[-/]\d{2,4}"""))
+            }
+            .toList()
+        candidates.firstOrNull()?.let { return it.take(40) }
         return sender?.trim()?.take(30).orEmpty()
     }
 }

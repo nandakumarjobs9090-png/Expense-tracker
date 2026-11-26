@@ -40,7 +40,6 @@ class SmsCaptureReceiver : BroadcastReceiver() {
 
         val categoryId = parsed.categoryId
             ?: catalog.preferredCategoryId(settings.defaultCategoryId.value)
-            ?: BuiltInCategory.OTHERS.categoryId
 
         val tx = Transaction(
             id = UUID.randomUUID().toString(),
