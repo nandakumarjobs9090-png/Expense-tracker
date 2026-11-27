@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>IN N OUT – Know what you keep</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=DM+Sans:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f5f7f3;--ink:#0f2e22;--muted:#5a6b62;--line:#dde5df;--panel:#e9f0ea;--acc:#0a6b43;--in:#12b76a;--out:#e8483c;--card:#fff;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b1a13;--ink:#eaf3ec;--muted:#93a89b;--line:#1e3328;--panel:#112219;--acc:#b8f27c;--in:#3ddc84;--out:#ff6b5e;--card:#112219;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0b1a13;--ink:#eaf3ec;--muted:#93a89b;--line:#1e3328;--panel:#112219;--acc:#b8f27c;--in:#3ddc84;--out:#ff6b5e;--card:#112219;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px);scroll-behavior:smooth}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "DM Sans",system-ui,sans-serif;overflow-x:hidden}
+a{color:inherit}
+:focus-visible{outline:3px solid #b8f27c;outline-offset:3px}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+h1,h2,h3{font-family:"Bricolage Grotesque",sans-serif;font-weight:800;letter-spacing:-.03em;line-height:1;margin:0}
+.btn{display:inline-block;padding:15px 28px;border-radius:12px;background:#b8f27c;color:#0f2e22;text-decoration:none;font-weight:700;border:2px solid #b8f27c;cursor:pointer;font:700 16px "DM Sans",sans-serif}
+.btn.alt{background:none;color:#eaf3ec;border-color:#2f5a45}
+.btn:hover{transform:translateY(-2px)}
+/* hero */
+.hero{background:#0f2e22;color:#eaf3ec;padding-bottom:70px;position:relative;overflow:hidden}
+header{display:flex;justify-content:space-between;align-items:center;padding:22px 0}
+.logo{font:800 22px "Bricolage Grotesque",sans-serif;text-decoration:none;letter-spacing:-.02em}
+.logo b{color:#b8f27c}
+nav a{margin-left:24px;text-decoration:none;color:#93a89b;font-size:15px}
+nav a:hover{color:#b8f27c}
+.hgrid{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center;padding-top:36px}
+h1{font-size:clamp(54px,8.4vw,112px)}
+h1 em{font-style:normal;color:#b8f27c}
+.lead{font-size:20px;color:#a9bfb1;max-width:27em;margin:24px 0 32px}
+.btns{display:flex;gap:12px;flex-wrap:wrap}
+.meta{font:13px "DM Mono",monospace;color:#7f9a8b;margin-top:22px}
+.stage{position:relative;display:flex;justify-content:center;padding:10px 0}
+.phone{width:276px;height:552px;border-radius:40px;background:#07140d;border:8px solid #1f4634;position:relative;overflow:hidden;color:#eaf3ec;box-shadow:0 40px 80px -20px rgba(0,0,0,.6);z-index:2}
+.phone.shake{animation:sh .55s}
+@keyframes sh{20%{transform:translateX(-10px) rotate(-2.5deg)}40%{transform:translateX(10px) rotate(2.5deg)}60%{transform:translateX(-8px) rotate(-1.5deg)}80%{transform:translateX(8px) rotate(1deg)}}
+.scr{padding:38px 20px}
+small{font:11px "DM Mono",monospace;color:#7f9a8b;letter-spacing:.04em}
+.big{font:800 40px "Bricolage Grotesque",sans-serif;letter-spacing:-.03em;color:#b8f27c;margin:2px 0 14px}
+.bar{height:8px;background:#1b3a2b;border-radius:4px;overflow:hidden;margin:6px 0 16px}
+.bar b{display:block;height:100%;background:#3ddc84;border-radius:4px;transition:width .6s}
+.row{display:flex;justify-content:space-between;padding:11px 0;border-bottom:1px solid #1b3a2b;font-size:14px}
+.row span:last-child{font:500 13px "DM Mono",monospace}
+.pos{color:#3ddc84}.neg{color:#ff6b5e}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#122c20;border-top:2px solid #b8f27c;border-radius:22px 22px 0 0;padding:18px 20px 22px;transform:translateY(105%);transition:transform .45s cubic-bezier(.2,.8,.2,1)}
+.phone.open .sheet{transform:none}
+.amt{font:800 36px "Bricolage Grotesque",sans-serif;margin:2px 0 10px;color:#ff6b5e}
+.chips{display:flex;gap:6px;margin-bottom:12px}
+.chips span{border:1px solid #2f5a45;border-radius:8px;padding:3px 10px;font:12px "DM Mono",monospace}
+.cat{font-size:13px;color:#93a89b;margin-bottom:14px}.cat b{color:#eaf3ec}
+.save{width:100%;padding:12px;border:0;border-radius:10px;background:#b8f27c;color:#0f2e22;font:700 15px "DM Sans",sans-serif;cursor:pointer}
+.tag{position:absolute;z-index:3;padding:10px 16px;border-radius:12px;font:500 15px "DM Mono",monospace;box-shadow:0 14px 30px -10px rgba(0,0,0,.5)}
+.t1{left:2%;top:14%;background:#3ddc84;color:#07140d;transform:rotate(-5deg)}
+.t2{right:0;bottom:18%;background:#ff6b5e;color:#2a0905;transform:rotate(4deg)}
+.coin{position:absolute;z-index:3;font:800 28px "Bricolage Grotesque",sans-serif;color:#ff6b5e;pointer-events:none;animation:fall 1.4s cubic-bezier(.3,0,.8,.6) forwards}
+@keyframes fall{from{transform:translate(0,0) rotate(0);opacity:1}to{transform:translate(var(--dx),330px) rotate(var(--r));opacity:0}}
+/* body sections */
+section{padding:88px 0}
+h2{font-size:clamp(36px,5.2vw,64px);max-width:13em;margin-bottom:16px}
+.sub{color:var(--muted);max-width:34em;margin:0 0 40px;font-size:19px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--line)}
+.stats div{padding:34px 20px 34px 0}
+.stats b{display:block;font:800 clamp(38px,5vw,60px)/1 "Bricolage Grotesque",sans-serif;letter-spacing:-.04em;color:var(--acc)}
+.stats span{color:var(--muted);font-size:15px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:28px}
+.cgrid{display:grid;grid-template-columns:1.3fr 1fr;gap:28px;align-items:stretch}
+.leg{display:flex;gap:18px;font:13px "DM Mono",monospace;color:var(--muted);margin-bottom:6px}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+#chart{width:100%;height:auto;display:block}
+#chart g{cursor:pointer}
+.net{font:800 clamp(40px,5vw,60px)/1 "Bricolage Grotesque",sans-serif;letter-spacing:-.04em;color:var(--acc);margin:8px 0}
+.kv{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line);font:15px "DM Mono",monospace}
+.kv:last-child{border:0}
+label{font-weight:700;display:block;margin-bottom:10px}
+input[type=range]{width:100%;accent-color:var(--in);margin:6px 0 18px}
+.out{font:800 clamp(44px,6vw,72px)/1 "Bricolage Grotesque",sans-serif;letter-spacing:-.04em;color:var(--acc)}
+.note{font-size:13px;color:var(--muted);margin-top:10px}
+.feat{display:grid;grid-template-columns:repeat(2,1fr);gap:0 48px}
+.feat div{padding:22px 0;border-top:1px solid var(--line)}
+.feat h3{font-size:24px;letter-spacing:-.02em;margin-bottom:6px}
+.feat p{margin:0;color:var(--muted)}
+.priv{background:var(--panel)}
+.perm{display:grid;grid-template-columns:1fr 1fr;gap:10px 48px;margin:0;padding:0;list-style:none}
+.perm li{padding:12px 0;border-bottom:1px solid var(--line);font-size:15px;color:var(--muted)}
+.perm code{display:block;font:500 13px "DM Mono",monospace;color:var(--ink)}
+ol.inst{list-style:none;counter-reset:s;padding:0;margin:0;max-width:44em}
+ol.inst li{counter-increment:s;padding:0 0 22px 60px;position:relative;color:var(--muted)}
+ol.inst li::before{content:counter(s);position:absolute;left:0;top:-4px;width:40px;height:40px;border-radius:12px;background:var(--in);color:#07140d;font:800 20px/40px "Bricolage Grotesque",sans-serif;text-align:center}
+ol.inst b{color:var(--ink)}
+pre{font:13px "DM Mono",monospace;background:var(--panel);padding:14px 18px;border-radius:10px;overflow-x:auto;margin:10px 0 0;color:var(--ink)}
+footer{background:#0f2e22;color:#93a89b;padding:36px 0 46px;font-size:15px}
+footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
+footer a:hover{color:#b8f27c}
+@media(max-width:860px){.hgrid,.cgrid,.feat,.perm{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}nav a:not(.keep){display:none}.t1{left:0}.phone.shake{animation:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div class="hero">
+ <div class="wrap">
+  <header><a class="logo" href="#top">IN<b> N </b>OUT</a><nav><a href="#numbers">Your numbers</a><a href="#privacy">Privacy</a><a href="#install">Install</a><a class="keep" href="https://github.com/nandakumarjobs9090-png/Expence-tracker">GitHub</a></nav></header>
+  <div class="hgrid" id="top">
+   <div>
+    <h1>Know what you <em>keep.</em></h1>
+    <p class="lead">The Android expense tracker that logs a purchase in one shake, watches your budget, and shows what you’ll save by month-end. All on your phone, nothing in the cloud.</p>
+    <div class="btns">
+      <a class="btn" href="https://github.com/nandakumarjobs9090-png/Expence-tracker/releases/latest/download/IN-N-OUT.apk">Download APK</a>
+      <button class="btn alt" id="shakeBtn">Shake the phone</button>
+    </div>
+    <div class="meta" id="hint">Android 8.0+ · Free · MIT licensed</div>
+   </div>
+   <div class="stage" id="stage">
+    <div class="tag t1">+₹ 52,000 IN</div>
+    <div class="tag t2">−₹ 16,500 OUT</div>
+    <div class="phone" id="phone" aria-label="Interactive demo of the quick-add sheet">
+     <div class="scr">
+      <small>LEFT THIS MONTH</small>
+      <div class="big" id="net">₹ 18,420</div>
+      <small>BUDGET USED</small>
+      <div class="bar"><b id="bud" style="width:62%"></b></div>
+      <div class="row"><span>Salary</span><span class="pos">+₹ 52,000</span></div>
+      <div class="row"><span>Rent</span><span class="neg">−₹ 16,500</span></div>
+      <div class="row"><span>Groceries</span><span class="neg">−₹ 2,340</span></div>
+      <div class="row"><span>Metro card</span><span class="neg">−₹ 500</span></div>
+     </div>
+     <div class="sheet">
+      <small>QUICK ADD</small>
+      <div class="amt">−₹ 250</div>
+      <div class="chips"><span>₹50</span><span>₹100</span><span>₹250</span><span>₹500</span></div>
+      <div class="cat">Swiggy → <b>Eating Out</b>, filled in</div>
+      <button class="save" id="save">Save expense</button>
+     </div>
+    </div>
+   </div>
+  </div>
+ </div>
+</div>
+
+<div class="wrap">
+ <div class="stats" id="stats">
+  <div><b>3</b><span>shakes to open quick add</span></div>
+  <div><b>0</b><span>accounts to create</span></div>
+  <div><b>100%</b><span>stored on your device</span></div>
+  <div><b>₹0</b><span>to use it, forever</span></div>
+ </div>
+</div>
+
+<section id="numbers"><div class="wrap">
+ <h2>See where it goes. Keep more of it.</h2>
+ <p class="sub">Charts, trends and a month-end forecast turn a pile of transactions into one number that matters: what’s left. Tap a month.</p>
+ <div class="cgrid">
+  <div class="card">
+   <div class="leg"><span><i style="background:var(--in)"></i>In</span><span><i style="background:var(--out)"></i>Out</span><span>Sample data, 6 months</span></div>
+   <svg id="chart" viewBox="0 0 520 280" role="img" aria-label="Income and spending by month"></svg>
+  </div>
+  <div class="card">
+   <small style="font:12px 'DM Mono',monospace;color:var(--muted)" id="mlabel">NOVEMBER</small>
+   <div class="net" id="mnet">₹ 19,000</div>
+   <div class="kv"><span>In</span><span id="min" style="color:var(--in)">₹ 52,000</span></div>
+   <div class="kv"><span>Out</span><span id="mout" style="color:var(--out)">₹ 33,000</span></div>
+   <div class="kv"><span>Savings rate</span><span id="mrate">37%</span></div>
+  </div>
+ </div>
+</div></section>
+
+<section style="background:var(--panel)"><div class="wrap">
+ <div class="cgrid" style="align-items:center">
+  <div>
+   <h2>Small savings add up fast.</h2>
+   <p class="sub">Set a savings goal in the app and track it alongside your budget. Drag to see what a steady monthly habit could grow into.</p>
+  </div>
+  <div class="card">
+   <label for="sv">Save per month: <span id="svv" style="color:var(--acc)">₹ 5,000</span></label>
+   <input type="range" id="sv" min="500" max="30000" step="500" value="5000">
+   <small style="font:12px 'DM Mono',monospace;color:var(--muted)">AFTER 12 MONTHS</small>
+   <div class="out" id="fv">₹ 61,700</div>
+   <div class="note">Illustration only. Assumes a 6% yearly return, compounded monthly. Not financial advice.</div>
+  </div>
+ </div>
+</div></section>
+
+<section><div class="wrap">
+ <h2>Everything for tracking, nothing for show.</h2>
+ <p class="sub" style="margin-bottom:28px"></p>
+ <div class="feat">
+  <div><h3>Shake to add</h3><p>Shake three times with the screen on and a quick-entry sheet pops up over whatever app you’re in.</p></div>
+  <div><h3>Bank and UPI capture</h3><p>Opt in to parse payment notifications and debit or credit SMS locally. Off until you turn it on.</p></div>
+  <div><h3>Receipts and voice</h3><p>Scan a receipt with on-device text recognition, say an expense out loud, or share payment text from another app.</p></div>
+  <div><h3>Learns your merchants</h3><p>Categories are matched automatically and your own rules are learned as you save.</p></div>
+  <div><h3>Budgets with alerts</h3><p>A monthly cap plus per-category budgets, with warnings at 80% and 100%.</p></div>
+  <div><h3>Recurring and goals</h3><p>Rent, salary and subscriptions repeat on schedule. Savings goals and a month-end forecast sit beside them.</p></div>
+  <div><h3>Tile and widget</h3><p>Add from Quick Settings or a home-screen widget showing net cashflow and one-tap category buttons.</p></div>
+  <div><h3>Reports and backups</h3><p>Six-month trends, CSV export, monthly PDF reports and scheduled backups to a folder you pick.</p></div>
+ </div>
+</div></section>
+
+<section class="priv" id="privacy"><div class="wrap">
+ <h2>Your money is nobody’s business.</h2>
+ <p class="sub">No account, no cloud. Lock the app with fingerprint, face or PIN. Permissions are asked only for the features that need them.</p>
+ <ul class="perm">
+  <li><code>INTERNET</code>Checks GitHub for updates, only when you ask</li>
+  <li><code>POST_NOTIFICATIONS</code>Budget alerts and reminders (optional)</li>
+  <li><code>SYSTEM_ALERT_WINDOW</code>Quick-add popup over other apps (shake only)</li>
+  <li><code>FOREGROUND_SERVICE</code>Shake listening, only while the screen is on and unlocked</li>
+  <li><code>RECEIVE_BOOT_COMPLETED</code>Restores shake detection after reboot</li>
+  <li><code>BATTERY_OPTIMIZATIONS</code>Keeps Android from killing the shake listener</li>
+  <li><code>RECEIVE_SMS · Notification access</code>Parses bank and UPI alerts on-device (off by default)</li>
+ </ul>
+</div></section>
+
+<section id="install"><div class="wrap">
+ <h2>Install in a minute.</h2>
+ <p class="sub">IN N OUT ships as an APK on GitHub Releases.</p>
+ <ol class="inst">
+  <li><b>Download the APK.</b> Get <a href="https://github.com/nandakumarjobs9090-png/Expence-tracker/releases/latest/download/IN-N-OUT.apk">IN-N-OUT.apk</a> on Android 8.0 or newer and tap it.</li>
+  <li><b>If Play Protect warns you,</b> tap More details, then Install anyway. The optional SMS features trigger it. Or install from a computer:<pre>adb install -r IN-N-OUT.apk</pre></li>
+  <li><b>If Notification Access says “Restricted setting”</b> (Android 13+), go to Settings → Apps → IN N OUT → ⋮ → Allow restricted settings.</li>
+  <li><b>Updating from an older debug build?</b> Export a JSON backup in Settings → Data, uninstall, install the new APK, then import.</li>
+ </ol>
+ <p class="sub" style="margin:34px 0 0;font-size:16px">Open source under MIT. Kotlin 2.0, Jetpack Compose, Room, WorkManager, Glance, ML Kit. Build with JDK 17:</p>
+ <pre>./gradlew testDebugUnitTest
+./gradlew assembleDebug</pre>
+</div></section>
+
+<footer><div class="wrap">
+ <span>IN N OUT · MIT License</span>
+ <span><a href="https://github.com/nandakumarjobs9090-png/Expence-tracker">Source</a> · <a href="https://github.com/nandakumarjobs9090-png/Expence-tracker/releases">Releases</a> · <a href="https://github.com/nandakumarjobs9090-png/Expence-tracker/issues">Report an issue</a></span>
+</div></footer>
+
+<script>
+(function(){
+  var $=function(i){return document.getElementById(i)},phone=$('phone'),stage=$('stage'),spent=0,last=0;
+  function fmt(n){return '₹ '+Math.round(n).toLocaleString('en-IN')}
+  function coins(){
+    for(var i=0;i<16;i++){
+      var c=document.createElement('span');c.className='coin';c.textContent='₹';
+      c.style.left=(38+Math.random()*24)+'%';c.style.top='45%';
+      c.style.setProperty('--dx',(Math.random()*360-180)+'px');c.style.setProperty('--r',(Math.random()*720-360)+'deg');
+      c.style.animationDelay=(Math.random()*.25)+'s';
+      stage.appendChild(c);setTimeout(function(el){el.remove()},1900,c);
+    }
+  }
+  function doShake(){
+    phone.classList.remove('shake');void phone.offsetWidth;phone.classList.add('shake');
+    coins();setTimeout(function(){phone.classList.add('open')},450);
+    $('hint').textContent='That’s all it takes.';
+  }
+  $('shakeBtn').addEventListener('click',function(){window.scrollTo({top:0,behavior:'smooth'});setTimeout(doShake,300)});
+  $('save').addEventListener('click',function(){
+    phone.classList.remove('open');spent+=250;
+    $('net').textContent=fmt(18420-spent);
+    $('bud').style.width=Math.min(100,62+spent/100)+'%';
+  });
+  try{window.addEventListener('devicemotion',function(e){
+    var a=e.accelerationIncludingGravity;if(!a)return;
+    var m=Math.abs(a.x||0)+Math.abs(a.y||0)+Math.abs(a.z||0),n=Date.now();
+    if(m>38&&n-last>1500){last=n;doShake()}
+  })}catch(err){}
+  /* chart */
+  var M=['Jun','Jul','Aug','Sep','Oct','Nov'],IN=[48,50,52,52,52,52],OUT=[41,39,44,36,40,33],svg=$('chart'),NS='http://www.w3.org/2000/svg',sel=5,gs=[];
+  function mk(t,a,p){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);(p||svg).appendChild(e);return e}
+  for(var g=0;g<=4;g++){var y=236-g*50;mk('line',{x1:0,x2:520,y1:y,y2:y,stroke:'var(--line)'})}
+  M.forEach(function(m,i){
+    var x=14+i*84,G=mk('g',{tabindex:0,role:'button','aria-label':m});gs.push(G);
+    mk('rect',{x:x-8,y:0,width:80,height:260,fill:'transparent'},G);
+    mk('rect',{x:x,y:236-IN[i]*3.6,width:28,height:IN[i]*3.6,rx:5,fill:'var(--in)'},G);
+    mk('rect',{x:x+32,y:236-OUT[i]*3.6,width:28,height:OUT[i]*3.6,rx:5,fill:'var(--out)'},G);
+    var t=mk('text',{x:x+30,y:262,'text-anchor':'middle','font-size':13,'font-family':'DM Mono',fill:'var(--muted)'},G);t.textContent=m;
+    G.addEventListener('click',function(){pick(i)});
+    G.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(i)}});
+  });
+  var FULL=['JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER'];
+  function pick(i){
+    sel=i;gs.forEach(function(G,k){G.style.opacity=k===i?1:.45});
+    var n=(IN[i]-OUT[i])*1000;
+    $('mlabel').textContent=FULL[i];$('mnet').textContent=fmt(n);
+    $('min').textContent=fmt(IN[i]*1000);$('mout').textContent=fmt(OUT[i]*1000);
+    $('mrate').textContent=Math.round((IN[i]-OUT[i])/IN[i]*100)+'%';
+  }
+  pick(5);
+  /* calculator */
+  function calc(){
+    var p=+$('sv').value,r=.06/12,fv=p*((Math.pow(1+r,12)-1)/r);
+    $('svv').textContent=fmt(p);$('fv').textContent=fmt(fv);
+  }
+  $('sv').addEventListener('input',calc);calc();
+})();
+</script>
+</body>
+</html>

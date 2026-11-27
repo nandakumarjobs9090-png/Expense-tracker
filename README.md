@@ -7,6 +7,7 @@
 Track every rupee/dollar coming in and going out—with shake-to-add quick entry, smart notification & SMS capture, receipt scanning, budgets, recurring rules, forecasts, PDF reports, biometric lock, and scheduled backups.
 
 [![Download APK](https://img.shields.io/badge/Download-Latest%20APK%20(Android)-16A34A?style=for-the-badge&logo=android&logoColor=white)](https://github.com/nandakumarjobs9090-png/Expence-tracker/releases/latest/download/IN-N-OUT.apk)
+[![Website](https://img.shields.io/badge/Website-in--n--out--tracker.web.app-0A6B43?style=for-the-badge&logo=firebase&logoColor=white)](https://in-n-out-tracker.web.app)
 [![Latest Release](https://img.shields.io/github/v/release/nandakumarjobs9090-png/Expence-tracker?style=for-the-badge&color=2563EB&label=Release)](https://github.com/nandakumarjobs9090-png/Expence-tracker/releases/latest)
 [![Android CI](https://img.shields.io/github/actions/workflow/status/nandakumarjobs9090-png/Expence-tracker/android.yml?branch=main&style=for-the-badge&label=Android%20CI&logo=githubactions&logoColor=white)](https://github.com/nandakumarjobs9090-png/Expence-tracker/actions/workflows/android.yml)
 
@@ -23,6 +24,7 @@ Track every rupee/dollar coming in and going out—with shake-to-add quick entry
 
 | Option | Link | Best For |
 | :--- | :--- | :--- |
+| **Product Website** | [**in-n-out-tracker.web.app**](https://in-n-out-tracker.web.app) | Interactive showcase & mobile download page |
 | **Direct APK (One Tap)** | [**Download `IN-N-OUT.apk`**](https://github.com/nandakumarjobs9090-png/Expence-tracker/releases/latest/download/IN-N-OUT.apk) | Installing straight on your Android phone |
 | **All Releases & Notes** | [**GitHub Releases**](https://github.com/nandakumarjobs9090-png/Expence-tracker/releases) | Viewing changelog & past versions |
 | **CI Build Artifacts** | [**GitHub Actions**](https://github.com/nandakumarjobs9090-png/Expence-tracker/actions/workflows/android.yml) | Downloading raw CI workflow builds |
@@ -98,6 +100,8 @@ Track every rupee/dollar coming in and going out—with shake-to-add quick entry
 ## Project Architecture
 
 ```text
+website/                           Static landing page hosted on Firebase Hosting
+firebase.json, .firebaserc         Firebase Hosting configuration & project binding
 app/src/main/java/com/innout/app/
   InNOutApplication.kt             App-wide coroutine scope for background saves
   MainActivity.kt, InNOutApp.kt    Biometric gate, navigation shell, snackbars & updates
