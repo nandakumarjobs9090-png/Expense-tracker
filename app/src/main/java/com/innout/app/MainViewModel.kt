@@ -222,7 +222,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     // ---- settings ----
 
-    fun setCurrency(code: String) = settings.setCurrency(code)
+    fun setCurrency(code: String) {
+        settings.setCurrency(code)
+        viewModelScope.launch { repository.refreshWidget() }
+    }
     fun setTheme(theme: AppTheme) = settings.setTheme(theme)
     fun setDefaultCategory(id: String) = settings.setDefaultCategoryId(id)
     fun setShakeEnabled(enabled: Boolean) = settings.setShakeEnabled(enabled)
@@ -392,6 +395,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
     fun updateCatalog(transform: (CategoryCatalog) -> com.innout.app.data.CategoryCatalogState) {
         settings.updateCatalog(transform(settings.catalog.value))
+        viewModelScope.launch { repository.refreshWidget() }
     }
 
     // ---- backup ----

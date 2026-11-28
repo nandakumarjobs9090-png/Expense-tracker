@@ -92,6 +92,7 @@ import com.innout.app.data.FinanceCategory
 import com.innout.app.data.InNOutRepository
 import com.innout.app.data.Transaction
 import com.innout.app.data.TransactionType
+import com.innout.app.smart.AutoCategorizer
 import com.innout.app.smart.ReceiptScanner
 import com.innout.app.smart.TransactionTextParser
 import com.innout.app.ui.components.CategoryBadge
@@ -172,7 +173,12 @@ class QuickAddActivity : ComponentActivity() {
                     prefillAmount = prefillAmountExtra,
                     prefillTitle = prefillTitleExtra,
                     prefillTypeKey = prefillTypeExtra,
-                    onToggleFavourite = { catId -> settings.toggleFavouriteCategory(catId) },
+                    onToggleFavourite = { catId ->
+                        settings.toggleFavouriteCategory(catId)
+                        (applicationContext as InNOutApplication).appScope.launch {
+                            repository.refreshWidget()
+                        }
+                    },
                     onUndoLast = { tx ->
                         settings.setLastQuickTransactionId(null)
                         (applicationContext as InNOutApplication).appScope.launch {
@@ -184,9 +190,10 @@ class QuickAddActivity : ComponentActivity() {
                     onDismiss = { finishAndRemoveTask() },
                     onSave = { existingId, titleOverride, amount, type, category, dateMillis ->
                         val txId = existingId ?: UUID.randomUUID().toString()
+                        val resolvedTitle = titleOverride?.trim()?.takeIf { it.isNotEmpty() } ?: category.displayName
                         val tx = Transaction(
                             id = txId,
-                            title = titleOverride?.takeIf { it.isNotBlank() } ?: category.displayName,
+                            title = resolvedTitle,
                             amount = amount,
                             dateMillis = dateMillis,
                             categoryId = category.id,
@@ -200,7 +207,7 @@ class QuickAddActivity : ComponentActivity() {
                         }
                         Toast.makeText(
                             applicationContext,
-                            "Saved ${String.format(Locale.getDefault(), "%.2f", amount)} · ${category.displayName}",
+                            "Saved ${String.format(Locale.getDefault(), "%.2f", amount)} · $resolvedTitle",
                             Toast.LENGTH_SHORT,
                         ).show()
                         finishAndRemoveTask()
@@ -268,7 +275,8 @@ private fun QuickAddSheet(
     }
 
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
-    var titleOverride by rememberSaveable { mutableStateOf(prefillTitle) }
+    var itemText by rememberSaveable { mutableStateOf(prefillTitle.orEmpty()) }
+    var categoryManuallySelected by rememberSaveable { mutableStateOf(initialCategoryExtra != null) }
     var typeKey by rememberSaveable { mutableStateOf(prefillTypeKey ?: TransactionType.EXPENSE.key) }
     var amountText by rememberSaveable {
         mutableStateOf(prefillAmount?.let { Money.editable(it) }.orEmpty())
@@ -289,10 +297,11 @@ private fun QuickAddSheet(
 
     fun loadForEdit(tx: Transaction) {
         editingId = tx.id
-        titleOverride = tx.title
+        itemText = tx.title
         typeKey = tx.type.key
         amountText = Money.editable(tx.amount)
         selectedCategoryId = tx.categoryId
+        categoryManuallySelected = true
         val zdt = Instant.ofEpochMilli(tx.dateMillis).atZone(ZoneId.systemDefault())
         customEpochDay = zdt.toLocalDate().toEpochDay()
         customHour = zdt.hour
@@ -317,8 +326,11 @@ private fun QuickAddSheet(
             if (parsed != null) {
                 amountText = Money.editable(parsed.amount)
                 typeKey = parsed.type.key
-                titleOverride = parsed.title
-                parsed.categoryId?.let { selectedCategoryId = it }
+                itemText = parsed.title
+                parsed.categoryId?.let {
+                    selectedCategoryId = it
+                    categoryManuallySelected = false
+                }
                 error = null
             } else {
                 Toast.makeText(context, "Could not detect an amount from \"$spoken\"", Toast.LENGTH_SHORT).show()
@@ -332,8 +344,11 @@ private fun QuickAddSheet(
             if (parsed != null) {
                 amountText = Money.editable(parsed.amount)
                 typeKey = parsed.type.key
-                titleOverride = parsed.title
-                parsed.categoryId?.let { selectedCategoryId = it }
+                itemText = parsed.title
+                parsed.categoryId?.let {
+                    selectedCategoryId = it
+                    categoryManuallySelected = false
+                }
                 error = null
                 Toast.makeText(context, "Scanned ${parsed.title}", Toast.LENGTH_SHORT).show()
             } else {
@@ -386,7 +401,7 @@ private fun QuickAddSheet(
                 .toInstant()
                 .toEpochMilli()
         }
-        onSave(editingId, titleOverride, amount, type, category, dateMillis)
+        onSave(editingId, itemText, amount, type, category, dateMillis)
     }
 
     Box(
@@ -511,7 +526,7 @@ private fun QuickAddSheet(
                                 error = null
                             }
                         },
-                        label = { Text(if (titleOverride != null) "Amount (${titleOverride})" else "Amount") },
+                        label = { Text("Amount") },
                         placeholder = { Text("0.00") },
                         prefix = { Text(currencySymbol) },
                         singleLine = true,
@@ -545,6 +560,35 @@ private fun QuickAddSheet(
                         Icon(Icons.Filled.CameraAlt, contentDescription = "Scan receipt")
                     }
                 }
+
+                // Item (for Expense) or Source / Note (for Income)
+                OutlinedTextField(
+                    value = itemText,
+                    onValueChange = { next ->
+                        itemText = next
+                        if (!categoryManuallySelected) {
+                            AutoCategorizer.suggestCategoryId(next, learnedRules, catalog)?.let {
+                                selectedCategoryId = it
+                            }
+                        }
+                    },
+                    label = {
+                        Text(
+                            if (type == TransactionType.EXPENSE) "Item / merchant (optional)"
+                            else "Source / note (optional)"
+                        )
+                    },
+                    placeholder = {
+                        Text(
+                            if (type == TransactionType.EXPENSE) "e.g. Coffee, Swiggy, Groceries"
+                            else "e.g. Salary, Freelance, Refund"
+                        )
+                    },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { submit() }),
+                    modifier = Modifier.fillMaxWidth(),
+                )
 
                 // Quick-amount chips
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -588,7 +632,10 @@ private fun QuickAddSheet(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(8.dp))
                                 .combinedClickable(
-                                    onClick = { selectedCategoryId = category.id },
+                                    onClick = {
+                                        selectedCategoryId = category.id
+                                        categoryManuallySelected = true
+                                    },
                                     onLongClick = {
                                         onToggleFavourite(category.id)
                                         val msg = if (isFav) "Removed ${category.displayName} from favourites"

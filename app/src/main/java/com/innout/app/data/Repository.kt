@@ -192,8 +192,8 @@ class InNOutRepository private constructor(context: Context) {
         }
     }
 
-    private suspend fun refreshWidget() {
-        runCatching { InNOutWidget().updateAll(appContext) }
+    suspend fun refreshWidget() {
+        InNOutWidget.refresh(appContext)
     }
 
     companion object {

@@ -74,8 +74,11 @@ import com.innout.app.ui.components.SectionCard
 import com.innout.app.ui.theme.InNOutTheme
 import com.innout.app.ui.theme.parseHexColor
 import com.innout.app.util.Money
+import java.time.Instant
 import java.time.YearMonth
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.time.format.TextStyle
 import java.util.Locale
 
@@ -364,7 +367,9 @@ private fun SwipeableTransaction(
 
 @Composable
 private fun TransactionRow(transaction: Transaction, category: FinanceCategory, currency: String, modifier: Modifier = Modifier) {
-    val date = transaction.localDate
+    val zdt = Instant.ofEpochMilli(transaction.dateMillis).atZone(ZoneId.systemDefault())
+    val date = zdt.toLocalDate()
+    val timeLabel = zdt.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -391,7 +396,7 @@ private fun TransactionRow(transaction: Transaction, category: FinanceCategory, 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 AppIcon(category.iconKey, modifier = Modifier.size(13.dp), tint = parseHexColor(category.colorHex))
                 Text(
-                    text = "  ${category.displayName} • ${date.format(DateTimeFormatter.ofPattern("E, d MMM yyyy"))}",
+                    text = "  ${category.displayName} • ${date.format(DateTimeFormatter.ofPattern("E, d MMM"))} · $timeLabel",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

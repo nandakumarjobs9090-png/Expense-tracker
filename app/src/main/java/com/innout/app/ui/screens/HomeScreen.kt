@@ -79,6 +79,7 @@ import com.innout.app.ui.theme.parseHexColor
 import com.innout.app.util.Money
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -661,7 +662,9 @@ private fun RecentRow(transaction: Transaction, vm: MainViewModel, currency: Str
         Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
             Text(transaction.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                transaction.localDate.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)),
+                Instant.ofEpochMilli(transaction.dateMillis)
+                    .atZone(ZoneId.systemDefault())
+                    .format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

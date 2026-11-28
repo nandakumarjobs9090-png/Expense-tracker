@@ -21,8 +21,12 @@ class ShakeDetector(initialSensitivity: ShakeSensitivity = ShakeSensitivity.MEDI
 
     @Synchronized
     fun onAccelerometerEvent(timestampMillis: Long, x: Float, y: Float, z: Float): Boolean {
-        if (cooldownUntilMillis != Long.MIN_VALUE && timestampMillis < cooldownUntilMillis) {
-            return false
+        if (cooldownUntilMillis != Long.MIN_VALUE) {
+            if (cooldownUntilMillis - timestampMillis > COOLDOWN_MS * 2) {
+                cooldownUntilMillis = Long.MIN_VALUE
+            } else if (timestampMillis < cooldownUntilMillis) {
+                return false
+            }
         }
 
         val totalAccel = sqrt((x * x + y * y + z * z).toDouble())

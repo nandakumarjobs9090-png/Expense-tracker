@@ -7,6 +7,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.innout.app.data.InNOutRepository
+import com.innout.app.shake.ShakeService
 import java.util.concurrent.TimeUnit
 
 class RecurringWorker(
@@ -16,6 +17,7 @@ class RecurringWorker(
 
     override suspend fun doWork(): Result {
         InNOutRepository.get(applicationContext).processDueRecurring()
+        ShakeService.ensureRunningIfEnabled(applicationContext)
         return Result.success()
     }
 

@@ -3,6 +3,9 @@ package com.innout.app.widget
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -15,6 +18,7 @@ import androidx.glance.appwidget.LinearProgressIndicator
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
+import androidx.glance.appwidget.updateAll
 import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
@@ -33,8 +37,10 @@ import androidx.glance.unit.ColorProvider
 import com.innout.app.MainActivity
 import com.innout.app.QuickAddActivity
 import com.innout.app.data.AnalyticsCalculator
+import com.innout.app.data.CategoryCatalog
 import com.innout.app.data.InNOutRepository
 import com.innout.app.data.SettingsStore
+import com.innout.app.data.Transaction
 import com.innout.app.util.Money
 import java.time.LocalDate
 import java.time.Month
@@ -69,22 +75,47 @@ private data class WidgetData(
 class InNOutWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val data = loadData(context)
+        val repository = InNOutRepository.get(context)
+        val initialTransactions = repository.currentTransactions()
+        val initialBudgets = repository.currentBudgets()
+        val initialCurrency = SettingsStore.readCurrency(context)
+        val initialCatalog = repository.settings.catalog.value
+        val initialFavIds = SettingsStore.readFavouriteCategoryIds(context)
+
         provideContent {
+            val transactions by repository.transactions.collectAsState(initial = initialTransactions)
+            val budgets by repository.budgets.collectAsState(initial = initialBudgets)
+            val currency by repository.settings.currency.collectAsState(initial = initialCurrency)
+            val catalog by repository.settings.catalog.collectAsState(initial = initialCatalog)
+            val favIds by repository.settings.favouriteCategoryIds.collectAsState(initial = initialFavIds)
+
+            val data = remember(transactions, budgets, currency, catalog, favIds) {
+                buildWidgetData(
+                    transactions = transactions,
+                    budgets = budgets,
+                    currency = currency,
+                    catalog = catalog,
+                    favouriteCategoryIds = favIds,
+                )
+            }
             GlanceTheme { WidgetContent(context, data) }
         }
     }
 
-    private suspend fun loadData(context: Context): WidgetData {
-        val repository = InNOutRepository.get(context)
-        val currency = SettingsStore.readCurrency(context)
+    private fun buildWidgetData(
+        transactions: List<Transaction>,
+        budgets: Map<String, Double>,
+        currency: String,
+        catalog: CategoryCatalog,
+        favouriteCategoryIds: List<String>,
+    ): WidgetData {
         val today = LocalDate.now()
 
         val state = AnalyticsCalculator.compute(
-            transactions = repository.currentTransactions(),
+            transactions = transactions,
             month = today.monthValue,
             year = today.year,
-            budgets = repository.currentBudgets(),
+            budgets = budgets,
             today = today,
             categoryName = { it },
             formatMoney = { Money.format(it, currency) },
@@ -105,9 +136,9 @@ class InNOutWidget : GlanceAppWidget() {
             }
         }
 
-        val visible = repository.settings.catalog.value.visibleCategories
-        val favIds = SettingsStore.readFavouriteCategoryIds(context).toSet()
-        val ordered = visible.filter { it.id in favIds } + visible.filter { it.id !in favIds }
+        val visible = catalog.visibleCategories
+        val favSet = favouriteCategoryIds.toSet()
+        val ordered = visible.filter { it.id in favSet } + visible.filter { it.id !in favSet }
         val quickButtons = ordered.take(4).map { cat ->
             val parsedColor = runCatching { android.graphics.Color.parseColor(cat.colorHex) }
                 .getOrDefault(0xFF0A6B43.toInt())
@@ -130,6 +161,12 @@ class InNOutWidget : GlanceAppWidget() {
             overBudget = over,
             quickCategories = quickButtons,
         )
+    }
+
+    companion object {
+        suspend fun refresh(context: Context) {
+            runCatching { InNOutWidget().updateAll(context.applicationContext) }
+        }
     }
 }
 

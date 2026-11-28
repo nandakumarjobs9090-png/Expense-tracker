@@ -1,5 +1,6 @@
 package com.innout.app.shake
 
+import android.app.AlarmManager
 import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationChannel
@@ -18,7 +19,9 @@ import android.hardware.SensorManager
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.SystemClock
 import android.provider.Settings
+import com.innout.app.data.SettingsStore
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -53,6 +56,7 @@ class ShakeService : Service(), SensorEventListener {
     private var screenOn = true
     private var pausedUntilMillis = 0L
     private var pauseJob: Job? = null
+    private var resyncJob: Job? = null
     private var receiverRegistered = false
 
     private val screenReceiver = object : BroadcastReceiver() {
@@ -61,14 +65,17 @@ class ShakeService : Service(), SensorEventListener {
                 Intent.ACTION_SCREEN_ON -> {
                     screenOn = true
                     updateSensorRegistration()
+                    scheduleRegistrationResync()
                 }
                 Intent.ACTION_SCREEN_OFF -> {
                     screenOn = false
+                    resyncJob?.cancel()
                     updateSensorRegistration()
                 }
                 Intent.ACTION_USER_PRESENT -> {
                     screenOn = powerManager.isInteractive
-                    updateSensorRegistration()
+                    updateSensorRegistration(forceUnlocked = true)
+                    scheduleRegistrationResync()
                 }
             }
         }
@@ -147,6 +154,7 @@ class ShakeService : Service(), SensorEventListener {
     }
 
     override fun onDestroy() {
+        resyncJob?.cancel()
         unregisterSensor()
         if (receiverRegistered) {
             runCatching { unregisterReceiver(screenReceiver) }
@@ -154,6 +162,29 @@ class ShakeService : Service(), SensorEventListener {
         }
         serviceScope.cancel()
         super.onDestroy()
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        super.onTaskRemoved(rootIntent)
+        if (!SettingsStore.readShakeEnabled(applicationContext) || !Settings.canDrawOverlays(applicationContext)) {
+            return
+        }
+        val restartIntent = Intent(applicationContext, ShakeService::class.java)
+        val pending = PendingIntent.getForegroundService(
+            applicationContext,
+            101,
+            restartIntent,
+            PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        runCatching {
+            val alarmManager = getSystemService(AlarmManager::class.java)
+            alarmManager?.set(
+                AlarmManager.ELAPSED_REALTIME_WAKEUP,
+                SystemClock.elapsedRealtime() + 1_200L,
+                pending,
+            )
+        }
+        runCatching { start(applicationContext) }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -168,7 +199,7 @@ class ShakeService : Service(), SensorEventListener {
         if (detector.onAccelerometerEvent(timestampMillis, event.values[0], event.values[1], event.values[2])) {
             if (!Settings.canDrawOverlays(this)) return
             val popupIntent = Intent(this, QuickAddActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             startActivity(popupIntent)
         }
     }
@@ -177,20 +208,33 @@ class ShakeService : Service(), SensorEventListener {
 
     private fun isPaused(): Boolean = System.currentTimeMillis() < pausedUntilMillis
 
-    private fun shouldListen(): Boolean {
+    private fun shouldListen(forceUnlocked: Boolean = false): Boolean {
         val settings = InNOutRepository.get(this).settings
+        val unlocked = forceUnlocked || !keyguardManager.isKeyguardLocked
         return settings.shakeEnabled.value &&
             !isPaused() &&
             screenOn &&
             powerManager.isInteractive &&
-            !keyguardManager.isKeyguardLocked
+            unlocked
     }
 
-    private fun updateSensorRegistration() {
-        if (shouldListen()) {
+    private fun updateSensorRegistration(forceUnlocked: Boolean = false) {
+        if (shouldListen(forceUnlocked)) {
             registerSensor()
         } else {
             unregisterSensor()
+        }
+    }
+
+    private fun scheduleRegistrationResync() {
+        resyncJob?.cancel()
+        resyncJob = serviceScope.launch {
+            delay(250L)
+            screenOn = powerManager.isInteractive
+            updateSensorRegistration()
+            delay(750L)
+            screenOn = powerManager.isInteractive
+            updateSensorRegistration()
         }
     }
 
@@ -253,6 +297,7 @@ class ShakeService : Service(), SensorEventListener {
                 )
             )
             .setOngoing(true)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setContentIntent(openAppIntent)
 
@@ -306,6 +351,13 @@ class ShakeService : Service(), SensorEventListener {
 
         fun start(context: Context) {
             ContextCompat.startForegroundService(context, Intent(context, ShakeService::class.java))
+        }
+
+        fun ensureRunningIfEnabled(context: Context) {
+            val appContext = context.applicationContext
+            if (SettingsStore.readShakeEnabled(appContext) && Settings.canDrawOverlays(appContext)) {
+                runCatching { start(appContext) }
+            }
         }
 
         fun stop(context: Context) {

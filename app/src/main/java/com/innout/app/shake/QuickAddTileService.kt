@@ -13,6 +13,7 @@ class QuickAddTileService : TileService() {
 
     override fun onStartListening() {
         super.onStartListening()
+        ShakeService.ensureRunningIfEnabled(this)
         qsTile?.apply {
             state = Tile.STATE_INACTIVE
             label = getString(R.string.tile_quick_add)

@@ -2,6 +2,7 @@ package com.innout.app
 
 import android.app.Application
 import com.innout.app.data.InNOutRepository
+import com.innout.app.shake.ShakeService
 import com.innout.app.workers.DailyReminderScheduler
 import com.innout.app.workers.RecurringWorker
 import kotlinx.coroutines.CoroutineScope
@@ -17,6 +18,7 @@ class InNOutApplication : Application() {
         super.onCreate()
         RecurringWorker.ensureScheduled(this)
         DailyReminderScheduler.resyncFromSettings(this)
+        ShakeService.ensureRunningIfEnabled(this)
         appScope.launch {
             InNOutRepository.get(this@InNOutApplication).processDueRecurring()
         }

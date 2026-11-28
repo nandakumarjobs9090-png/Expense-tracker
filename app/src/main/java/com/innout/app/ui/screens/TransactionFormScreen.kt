@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
@@ -23,6 +24,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
@@ -40,10 +42,13 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,6 +72,7 @@ import com.innout.app.util.Money
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -98,10 +104,18 @@ fun TransactionFormScreen(
         mutableStateOf(existing?.categoryId ?: catalog.preferredCategoryId(defaultCategory))
     }
     var categoryManuallySelected by rememberSaveable { mutableStateOf(existing != null) }
-    var epochDay by rememberSaveable { mutableLongStateOf((existing?.localDate ?: LocalDate.now()).toEpochDay()) }
+    val initialZdt = remember(existing?.id) {
+        existing?.let { Instant.ofEpochMilli(it.dateMillis).atZone(ZoneId.systemDefault()) }
+            ?: Instant.now().atZone(ZoneId.systemDefault())
+    }
+    var epochDay by rememberSaveable { mutableLongStateOf(initialZdt.toLocalDate().toEpochDay()) }
+    var hour by rememberSaveable { mutableIntStateOf(initialZdt.hour) }
+    var minute by rememberSaveable { mutableIntStateOf(initialZdt.minute) }
+    var timeManuallyPicked by rememberSaveable { mutableStateOf(existing != null) }
     var notes by rememberSaveable { mutableStateOf(existing?.notes.orEmpty()) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
     var showDatePicker by remember { mutableStateOf(false) }
+    var showTimePicker by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
 
     val voiceLauncher = rememberLauncherForActivityResult(
@@ -160,10 +174,8 @@ fun TransactionFormScreen(
 
         val date = LocalDate.ofEpochDay(epochDay)
         val millis = when {
-            // Keep the original time of day when the date wasn't touched, so ordering stays stable.
-            existing != null && existing.localDate == date -> existing.dateMillis
-            date == LocalDate.now() -> System.currentTimeMillis()
-            else -> date.atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+            existing == null && !timeManuallyPicked && date == LocalDate.now() -> System.currentTimeMillis()
+            else -> date.atTime(hour, minute).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         }
 
         vm.saveTransaction(
@@ -296,14 +308,33 @@ fun TransactionFormScreen(
                 }
             }
 
-            SectionCard(title = "Date") {
-                OutlinedButton(onClick = { showDatePicker = true }, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Filled.DateRange, contentDescription = null)
-                    Text(
-                        text = LocalDate.ofEpochDay(epochDay)
-                            .format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)),
-                        modifier = Modifier.padding(start = 8.dp),
-                    )
+            SectionCard(title = "Date & Time") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedButton(
+                        onClick = { showDatePicker = true },
+                        modifier = Modifier.weight(1.3f),
+                    ) {
+                        Icon(Icons.Filled.DateRange, contentDescription = null)
+                        Text(
+                            text = LocalDate.ofEpochDay(epochDay)
+                                .format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)),
+                            modifier = Modifier.padding(start = 6.dp),
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = { showTimePicker = true },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(Icons.Filled.Schedule, contentDescription = null)
+                        Text(
+                            text = LocalTime.of(hour, minute)
+                                .format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)),
+                            modifier = Modifier.padding(start = 6.dp),
+                        )
+                    }
                 }
             }
 
@@ -348,6 +379,31 @@ fun TransactionFormScreen(
             },
             dismissButton = { TextButton(onClick = { showDatePicker = false }) { Text("Cancel") } },
         ) { DatePicker(state = pickerState) }
+    }
+
+    if (showTimePicker) {
+        val timeState = rememberTimePickerState(
+            initialHour = hour,
+            initialMinute = minute,
+        )
+        AlertDialog(
+            onDismissRequest = { showTimePicker = false },
+            title = { Text("Select time") },
+            text = { TimePicker(state = timeState) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        hour = timeState.hour
+                        minute = timeState.minute
+                        timeManuallyPicked = true
+                        showTimePicker = false
+                    },
+                ) { Text("OK") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showTimePicker = false }) { Text("Cancel") }
+            },
+        )
     }
 
     if (confirmDelete && existing != null) {
