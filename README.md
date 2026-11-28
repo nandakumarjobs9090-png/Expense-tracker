@@ -76,7 +76,7 @@ Track every rupee or dollar coming in and going out—with shake-to-add quick en
 - **Analytics & Reports:** Cashflow breakdown, category charts, 6-month trends, suggested budgets, full **CSV** exports, and formatted monthly **PDF** reports.
 
 ### Privacy, Security & Backups
-- **100% Local-First Data:** All transactions, budgets, goals, and rules stay on your device in Room/SharedPreferences—no account or cloud lock-in required.
+- **100% Local-First Data:** All transactions, budgets, goals, and rules stay on your device in Room/SharedPreferences—no account or cloud lock-in required ([Privacy Policy](https://in-n-out-tracker.web.app/privacy)).
 - **Biometric App Lock:** Gate app launch and resume behind fingerprint, face unlock, or device PIN.
 - **Scheduled Automatic Backup:** Daily or weekly automatic JSON snapshots saved either to the on-device app backup folder or a chosen external SAF folder (plus one-tap **Save snapshot to Drive / Files**).
 - **Git Update Checker:** Built-in check against GitHub Releases and `main` commits alerts you inside **Settings → Updates & About** whenever a newer build ships.

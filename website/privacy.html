@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Privacy Policy – IN N OUT</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=DM+Sans:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f5f7f3;--ink:#0f2e22;--muted:#5a6b62;--line:#dde5df;--panel:#e9f0ea;--acc:#0a6b43;--in:#12b76a;--card:#fff;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root{--bg:#0b1a13;--ink:#eaf3ec;--muted:#93a89b;--line:#1e3328;--panel:#112219;--acc:#b8f27c;--in:#3ddc84;--card:#112219;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.65 "DM Sans",system-ui,sans-serif}
+a{color:var(--acc)}
+.wrap{max-width:860px;margin:0 auto;padding:0 24px}
+header{background:#0f2e22;color:#eaf3ec;padding:22px 0}
+.nav{display:flex;justify-content:space-between;align-items:center}
+.logo{font:800 22px "Bricolage Grotesque",sans-serif;text-decoration:none;letter-spacing:-.02em;color:#eaf3ec}
+.logo b{color:#b8f27c}
+.back{color:#b8f27c;text-decoration:none;font-size:15px;font-weight:500}
+main{padding:56px 0 80px}
+h1{font-family:"Bricolage Grotesque",sans-serif;font-weight:800;letter-spacing:-.03em;font-size:clamp(38px,5vw,56px);line-height:1.05;margin:0 0 12px}
+.updated{font:13px "DM Mono",monospace;color:var(--muted);margin-bottom:36px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:28px;margin-bottom:20px}
+h2{font-family:"Bricolage Grotesque",sans-serif;font-weight:800;font-size:24px;letter-spacing:-.02em;margin:0 0 10px}
+p{margin:0 0 12px;color:var(--muted)}
+p:last-child,ul:last-child{margin-bottom:0}
+ul{margin:8px 0 0;padding-left:20px;color:var(--muted)}
+li{margin-bottom:8px}
+code{font:500 13px "DM Mono",monospace;color:var(--ink);background:var(--panel);padding:2px 6px;border-radius:6px}
+footer{background:#0f2e22;color:#93a89b;padding:32px 0;font-size:15px}
+footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
+footer a{color:#93a89b;text-decoration:none}
+footer a:hover{color:#b8f27c}
+</style>
+</head>
+<body>
+<header>
+ <div class="wrap nav">
+  <a class="logo" href="/">IN<b> N </b>OUT</a>
+  <a class="back" href="/">← Back to home</a>
+ </div>
+</header>
+
+<main class="wrap">
+ <h1>Privacy Policy</h1>
+ <div class="updated">Last updated: November 29, 2026 · App package: com.innout.app</div>
+
+ <div class="card">
+  <h2>1. Short Summary</h2>
+  <p><strong>IN N OUT does not collect, sell, track, or upload your financial data.</strong> There are no user accounts, no cloud databases controlled by the developer, no advertising SDKs, and no analytics trackers.</p>
+ </div>
+
+ <div class="card">
+  <h2>2. Data Stored on Your Device</h2>
+  <p>All app records stay strictly on your Android device inside local app storage (Room SQLite database and Android SharedPreferences):</p>
+  <ul>
+   <li>Transactions, amounts, categories, notes, recurring rules, monthly &amp; category budgets, and savings goals.</li>
+   <li>Custom quick-amount chips, favourite categories, and learned merchant-to-category rules.</li>
+   <li>Optional scheduled JSON backups saved either to the app backups directory on your device or to a folder you explicitly select via Android's Storage Access Framework (SAF).</li>
+  </ul>
+ </div>
+
+ <div class="card">
+  <h2>3. Optional Sensitive Permissions (Off by Default)</h2>
+  <p>Certain features request Android permissions only when you enable them:</p>
+  <ul>
+   <li><strong>Bank &amp; UPI SMS Capture (<code>RECEIVE_SMS</code>):</strong> Off by default. When enabled, incoming SMS text is parsed solely in memory on your device to pre-fill or log debit/credit amounts and merchant names. SMS contents are never transmitted off your device.</li>
+   <li><strong>Payment Notification Capture (<code>NotificationListenerService</code>):</strong> Off by default. Reads payment notifications locally on your device only to detect transaction amounts and merchants.</li>
+   <li><strong>Receipt Scan &amp; Voice Entry:</strong> Receipt images are processed on-device using Google ML Kit Text Recognition (<code>ReceiptScanner</code>) and are not sent to an app server. Voice entry delegates to your device's standard Android speech recognizer (<code>RecognizerIntent</code>).</li>
+   <li><strong>Shake to Add (<code>SYSTEM_ALERT_WINDOW</code>, <code>FOREGROUND_SERVICE_SPECIAL_USE</code>, <code>RECEIVE_BOOT_COMPLETED</code>):</strong> Listens to the accelerometer only while the screen is on and unlocked so you can open the quick-entry popup cleanly.</li>
+   <li><strong>Biometric App Lock:</strong> Uses Android's system <code>BiometricPrompt</code>; IN N OUT never sees or stores your fingerprints, face data, or device PIN.</li>
+  </ul>
+ </div>
+
+ <div class="card">
+  <h2>4. Network Access &amp; Backups</h2>
+  <ul>
+   <li><strong>App Update Checks (<code>INTERNET</code>):</strong> The only network requests initiated by IN N OUT are read-only checks to GitHub (<code>api.github.com/repos/nandakumarjobs9090-png/Expense-tracker</code>) to see if a newer release or commit exists. No personal or financial data is sent in these requests.</li>
+   <li><strong>Manual Exports &amp; Shares:</strong> CSV ledgers, monthly PDF reports, and manual JSON snapshots only leave app storage when you explicitly choose to share them or save them to a third-party destination such as Google Drive.</li>
+  </ul>
+ </div>
+
+ <div class="card">
+  <h2>5. Deleting Your Data</h2>
+  <p>You stay in complete control of your records at all times:</p>
+  <ul>
+   <li>Delete individual transactions, learned merchant rules, recurring rules, or goals directly inside the app.</li>
+   <li>Use <strong>Settings → Data → Reset all data</strong> to wipe all stored app records at any time.</li>
+   <li>Uninstalling IN N OUT permanently removes the local Room database and preferences from your device.</li>
+  </ul>
+ </div>
+
+ <div class="card">
+  <h2>6. Open Source &amp; Contact</h2>
+  <p>IN N OUT is open source under the MIT License. You can inspect every line of code or report privacy questions on <a href="https://github.com/nandakumarjobs9090-png/Expense-tracker">GitHub</a>.</p>
+ </div>
+</main>
+
+<footer>
+ <div class="wrap">
+  <span>IN N OUT · MIT License</span>
+  <span><a href="/">Home</a> · <a href="https://github.com/nandakumarjobs9090-png/Expense-tracker">Source</a> · <a href="https://github.com/nandakumarjobs9090-png/Expense-tracker/releases">Releases</a> · <a href="https://github.com/nandakumarjobs9090-png/Expense-tracker/issues">Issues</a></span>
+ </div>
+</footer>
+</body>
+</html>
