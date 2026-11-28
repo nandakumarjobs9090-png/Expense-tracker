@@ -13,10 +13,11 @@ box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:en
 :root[data-theme="dark"]{--bg:#0b1a13;--ink:#eaf3ec;--muted:#93a89b;--line:#1e3328;--panel:#112219;--acc:#b8f27c;--in:#3ddc84;--out:#ff6b5e;--card:#112219;color-scheme:dark}
 html{scroll-padding-top:env(safe-area-inset-top,0px);scroll-behavior:smooth}
 *{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "DM Sans",system-ui,sans-serif;overflow-x:hidden}
 a{color:inherit}
 :focus-visible{outline:3px solid #b8f27c;outline-offset:3px}
-.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+.wrap{max-width:1120px;margin:0 auto;padding:0 max(24px,env(safe-area-inset-left)) 0 max(24px,env(safe-area-inset-right))}
 h1,h2,h3{font-family:"Bricolage Grotesque",sans-serif;font-weight:800;letter-spacing:-.03em;line-height:1;margin:0}
 .btn{display:inline-block;padding:15px 28px;border-radius:12px;background:#b8f27c;color:#0f2e22;text-decoration:none;font-weight:700;border:2px solid #b8f27c;cursor:pointer;font:700 16px "DM Sans",sans-serif}
 .btn.alt{background:none;color:#eaf3ec;border-color:#2f5a45}
@@ -95,7 +96,32 @@ pre{font:13px "DM Mono",monospace;background:var(--panel);padding:14px 18px;bord
 footer{background:#0f2e22;color:#93a89b;padding:36px 0 46px;font-size:15px}
 footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
 footer a:hover{color:#b8f27c}
-@media(max-width:860px){.hgrid,.cgrid,.feat,.perm{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}nav a:not(.keep){display:none}.t1{left:0}.phone.shake{animation:none}}
+@media(max-width:860px){
+.hgrid,.cgrid,.feat,.perm{grid-template-columns:1fr}
+.hgrid{gap:30px;padding-top:12px}
+.hero{padding-bottom:48px}
+header{padding:16px 0}
+nav a:not(.keep){display:none}
+.lead{font-size:18px;margin:18px 0 26px}
+.btns .btn{flex:1 1 100%;text-align:center;min-height:52px}
+.stage{padding:14px 0 0}
+.tag{font-size:13px;padding:8px 12px}.t1{left:0;top:5%}.t2{right:0;bottom:9%}
+.stats{grid-template-columns:1fr 1fr}.stats div{padding:24px 12px 24px 0}
+section{padding:60px 0}
+.sub{font-size:17px;margin-bottom:28px}
+.card{padding:20px;border-radius:16px}
+.feat div{padding:18px 0}
+input[type=range]{height:34px}
+.perm li{padding:10px 0}
+.perm code{overflow-wrap:anywhere}
+}
+@media(max-width:420px){
+.wrap{padding:0 max(18px,env(safe-area-inset-left)) 0 max(18px,env(safe-area-inset-right))}
+h1{font-size:clamp(46px,14.5vw,60px)}
+.phone{width:256px;height:512px;border-radius:36px}
+.stats b{font-size:36px}
+.meta{font-size:12px}
+}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto}}
 </style>
 </head>
@@ -185,8 +211,7 @@ footer a:hover{color:#b8f27c}
 
 <section><div class="wrap">
  <h2>Everything for tracking, nothing for show.</h2>
- <p class="sub" style="margin-bottom:28px"></p>
- <div class="feat">
+  <div class="feat">
   <div><h3>Shake to add</h3><p>Shake three times with the screen on and a quick-entry sheet pops up over whatever app you’re in.</p></div>
   <div><h3>Bank and UPI capture</h3><p>Opt in to parse payment notifications and debit or credit SMS locally. Off until you turn it on.</p></div>
   <div><h3>Receipts and voice</h3><p>Scan a receipt with on-device text recognition, say an expense out loud, or share payment text from another app.</p></div>
@@ -250,7 +275,10 @@ footer a:hover{color:#b8f27c}
     coins();setTimeout(function(){phone.classList.add('open')},450);
     $('hint').textContent='That’s all it takes.';
   }
-  $('shakeBtn').addEventListener('click',function(){window.scrollTo({top:0,behavior:'smooth'});setTimeout(doShake,300)});
+  $('shakeBtn').addEventListener('click',function(){
+    try{if(window.DeviceMotionEvent&&typeof DeviceMotionEvent.requestPermission==='function')DeviceMotionEvent.requestPermission().catch(function(){})}catch(e){}
+    stage.scrollIntoView({behavior:'smooth',block:'center'});setTimeout(doShake,450);
+  });
   $('save').addEventListener('click',function(){
     phone.classList.remove('open');spent+=250;
     $('net').textContent=fmt(18420-spent);
@@ -270,7 +298,7 @@ footer a:hover{color:#b8f27c}
     mk('rect',{x:x-8,y:0,width:80,height:260,fill:'transparent'},G);
     mk('rect',{x:x,y:236-IN[i]*3.6,width:28,height:IN[i]*3.6,rx:5,fill:'var(--in)'},G);
     mk('rect',{x:x+32,y:236-OUT[i]*3.6,width:28,height:OUT[i]*3.6,rx:5,fill:'var(--out)'},G);
-    var t=mk('text',{x:x+30,y:262,'text-anchor':'middle','font-size':13,'font-family':'DM Mono',fill:'var(--muted)'},G);t.textContent=m;
+    var t=mk('text',{x:x+30,y:262,'text-anchor':'middle','font-size':19,'font-family':'DM Mono',fill:'var(--muted)'},G);t.textContent=m;
     G.addEventListener('click',function(){pick(i)});
     G.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(i)}});
   });
