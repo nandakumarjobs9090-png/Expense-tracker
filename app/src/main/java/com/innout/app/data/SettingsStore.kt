@@ -46,6 +46,9 @@ class SettingsStore(context: Context) {
     private val _biometricLockEnabled = MutableStateFlow(prefs.getBoolean(KEY_BIOMETRIC_LOCK, false))
     val biometricLockEnabled: StateFlow<Boolean> = _biometricLockEnabled.asStateFlow()
 
+    private val _maskWidgetAmounts = MutableStateFlow(prefs.getBoolean(KEY_MASK_WIDGET_AMOUNTS, false))
+    val maskWidgetAmounts: StateFlow<Boolean> = _maskWidgetAmounts.asStateFlow()
+
     private val _autoBackupTreeUri = MutableStateFlow(prefs.getString(KEY_AUTO_BACKUP_URI, null))
     val autoBackupTreeUri: StateFlow<String?> = _autoBackupTreeUri.asStateFlow()
 
@@ -133,6 +136,11 @@ class SettingsStore(context: Context) {
     fun setBiometricLockEnabled(enabled: Boolean) {
         _biometricLockEnabled.value = enabled
         prefs.edit().putBoolean(KEY_BIOMETRIC_LOCK, enabled).apply()
+    }
+
+    fun setMaskWidgetAmounts(masked: Boolean) {
+        _maskWidgetAmounts.value = masked
+        prefs.edit().putBoolean(KEY_MASK_WIDGET_AMOUNTS, masked).apply()
     }
 
     fun setAutoBackupTreeUri(uri: String?) {
@@ -239,6 +247,7 @@ class SettingsStore(context: Context) {
         _shakeEnabled.value = false
         _shakeSensitivity.value = ShakeSensitivity.MEDIUM
         _biometricLockEnabled.value = false
+        _maskWidgetAmounts.value = false
         _autoBackupTreeUri.value = null
         _autoBackupSchedule.value = AutoBackupSchedule.OFF
         _lastAutoBackupMillis.value = 0L
@@ -290,6 +299,7 @@ class SettingsStore(context: Context) {
         private const val KEY_SHAKE_ENABLED = "shakeEnabled"
         private const val KEY_SHAKE_SENSITIVITY = "shakeSensitivity"
         private const val KEY_BIOMETRIC_LOCK = "biometricLockEnabled"
+        private const val KEY_MASK_WIDGET_AMOUNTS = "maskWidgetAmounts"
         private const val KEY_AUTO_BACKUP_URI = "autoBackupTreeUri"
         private const val KEY_AUTO_BACKUP_SCHEDULE = "autoBackupSchedule"
         private const val KEY_LAST_AUTO_BACKUP_MILLIS = "lastAutoBackupMillis"
@@ -332,5 +342,10 @@ class SettingsStore(context: Context) {
                 .getString(KEY_FAVOURITE_CATEGORIES, null) ?: return emptyList()
             return runCatching { Json.decodeFromString<List<String>>(raw) }.getOrDefault(emptyList())
         }
+
+        fun readMaskWidgetAmounts(context: Context): Boolean =
+            context.applicationContext
+                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .getBoolean(KEY_MASK_WIDGET_AMOUNTS, false)
     }
 }

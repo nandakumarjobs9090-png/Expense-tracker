@@ -155,8 +155,9 @@ fun HomeScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            // ---- hero card: cashflow + budget ----
+            // ---- hero card: spent this month + income/net/budget ----
             val netAccent = if (analytics.netCashflow >= 0) colors.heroAccent else Color(0xFFFF6B5E)
+            val overBudget = analytics.budget > 0 && analytics.totalSpent > analytics.budget
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(24.dp),
@@ -173,16 +174,16 @@ fun HomeScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Text(
-                            text = "LEFT THIS MONTH",
+                            text = "SPENT THIS MONTH",
                             style = MaterialTheme.typography.labelMedium,
                             letterSpacing = 1.sp,
                             color = colors.heroMuted,
                         )
                         Text(
-                            text = Money.format(analytics.netCashflow, currency),
+                            text = Money.format(analytics.totalSpent, currency),
                             style = MaterialTheme.typography.displaySmall,
                             fontWeight = FontWeight.ExtraBold,
-                            color = netAccent,
+                            color = if (overBudget) Color(0xFFFF6B5E) else colors.heroInk,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(top = 4.dp),
@@ -191,9 +192,11 @@ fun HomeScreen(
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         HeroMetric("Income", Money.format(analytics.totalIncome, currency), Color(0xFF3DDC84), colors.heroMuted, Modifier.weight(1f))
                         Box(Modifier.width(1.dp).height(28.dp).background(colors.heroTrack))
-                        HeroMetric("Spent", Money.format(analytics.totalSpent, currency), colors.heroInk, colors.heroMuted, Modifier.weight(1f))
-                        Box(Modifier.width(1.dp).height(28.dp).background(colors.heroTrack))
                         HeroMetric("Net", Money.format(analytics.netCashflow, currency), netAccent, colors.heroMuted, Modifier.weight(1f))
+                        if (analytics.budget > 0) {
+                            Box(Modifier.width(1.dp).height(28.dp).background(colors.heroTrack))
+                            HeroMetric("Budget", Money.format(analytics.budget, currency), colors.heroInk, colors.heroMuted, Modifier.weight(1f))
+                        }
                     }
                     if (analytics.budget > 0) {
                         val progress = (analytics.totalSpent / analytics.budget).coerceAtMost(1.0).toFloat()

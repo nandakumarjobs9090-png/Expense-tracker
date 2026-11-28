@@ -1,7 +1,9 @@
 package com.innout.app.ui.screens
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,15 +24,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -38,13 +40,10 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -84,7 +83,7 @@ import java.util.Locale
 
 private const val MONTH_HISTORY = 60L
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun TransactionsScreen(
     vm: MainViewModel,
@@ -97,12 +96,11 @@ fun TransactionsScreen(
     val filters by vm.filters.collectAsStateWithLifecycle()
     val budgets by vm.budgets.collectAsStateWithLifecycle()
     var showCategorySheet by remember { mutableStateOf(false) }
+    var selectedForAction by remember { mutableStateOf<Transaction?>(null) }
 
     val visible = remember(transactions, filters, catalog) {
         TransactionQuery.apply(transactions, filters) { catalog.category(it).displayName }
     }
-    val grouped = remember(visible) { visible.groupBy { it.categoryId } }
-    val orderedIds = remember(grouped, catalog) { catalog.orderedIds(grouped.keys) }
     val filterCategories = remember(transactions, catalog) {
         catalog.categoriesForFilter(transactions.map { it.categoryId }.toSet())
     }
@@ -222,28 +220,58 @@ fun TransactionsScreen(
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    for (categoryId in orderedIds) {
-                        val category = catalog.category(categoryId)
-                        val group = grouped[categoryId].orEmpty()
-                        item(key = "header-$categoryId") {
-                            GroupHeader(category, TransactionQuery.net(group), currency)
-                        }
-                        items(group, key = { it.id }) { transaction ->
-                            SwipeableTransaction(
-                                transaction = transaction,
-                                category = category,
-                                currency = currency,
-                                onEdit = { onEdit(transaction.id) },
-                                onDelete = { vm.deleteWithUndo(transaction) },
-                            )
-                        }
+                    items(visible, key = { it.id }) { transaction ->
+                        val category = catalog.category(transaction.categoryId)
+                        TransactionRow(
+                            transaction = transaction,
+                            category = category,
+                            currency = currency,
+                            modifier = Modifier.combinedClickable(
+                                onClick = { onEdit(transaction.id) },
+                                onLongClick = { selectedForAction = transaction },
+                            ),
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     }
                     item { Box(Modifier.height(24.dp)) }
                 }
             }
         }
+    }
+
+    selectedForAction?.let { tx ->
+        AlertDialog(
+            onDismissRequest = { selectedForAction = null },
+            title = { Text(tx.title) },
+            text = {
+                Text(
+                    "${catalog.category(tx.categoryId).displayName} · ${Money.format(tx.amount, currency)}",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        selectedForAction = null
+                        onEdit(tx.id)
+                    },
+                ) { Text("Edit") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(
+                        onClick = {
+                            selectedForAction = null
+                            vm.deleteWithUndo(tx)
+                        },
+                    ) { Text("Delete", color = colors.red) }
+                    TextButton(onClick = { selectedForAction = null }) {
+                        Text("Cancel")
+                    }
+                }
+            },
+        )
     }
 
     if (showCategorySheet) {
@@ -297,71 +325,6 @@ private fun <T> DropdownChip(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun GroupHeader(category: FinanceCategory, net: Double, currency: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        CategoryBadge(category, size = 28.dp)
-        Text(category.displayName, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 10.dp).weight(1f))
-        Text(
-            Money.format(net, currency),
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (net >= 0) InNOutTheme.colors.green else MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-/**
- * Swipe left to delete (with undo), swipe right to edit, or just tap to edit.
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun SwipeableTransaction(
-    transaction: Transaction,
-    category: FinanceCategory,
-    currency: String,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit,
-) {
-    val colors = InNOutTheme.colors
-    val state = rememberSwipeToDismissBoxState(
-        confirmValueChange = { value ->
-            when (value) {
-                SwipeToDismissBoxValue.EndToStart -> { onDelete(); true }
-                SwipeToDismissBoxValue.StartToEnd -> { onEdit(); false } // snap back; the edit screen opens
-                SwipeToDismissBoxValue.Settled -> false
-            }
-        },
-    )
-    SwipeToDismissBox(
-        state = state,
-        backgroundContent = {
-            val direction = state.dismissDirection
-            val background = when (direction) {
-                SwipeToDismissBoxValue.EndToStart -> colors.red
-                SwipeToDismissBoxValue.StartToEnd -> colors.blue
-                SwipeToDismissBoxValue.Settled -> Color.Transparent
-            }
-            Box(
-                modifier = Modifier.fillMaxSize().background(background).padding(horizontal = 24.dp),
-                contentAlignment = if (direction == SwipeToDismissBoxValue.StartToEnd) Alignment.CenterStart else Alignment.CenterEnd,
-            ) {
-                if (direction != SwipeToDismissBoxValue.Settled) {
-                    Icon(
-                        if (direction == SwipeToDismissBoxValue.StartToEnd) Icons.Filled.Edit else Icons.Filled.Delete,
-                        contentDescription = null,
-                        tint = Color.White,
-                    )
-                }
-            }
-        },
-    ) {
-        TransactionRow(transaction, category, currency, Modifier.clickable(onClick = onEdit))
     }
 }
 

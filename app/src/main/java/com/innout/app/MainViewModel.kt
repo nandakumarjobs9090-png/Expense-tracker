@@ -79,6 +79,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val shakeEnabled: StateFlow<Boolean> = settings.shakeEnabled
     val shakeSensitivity: StateFlow<ShakeSensitivity> = settings.shakeSensitivity
     val biometricLockEnabled: StateFlow<Boolean> = settings.biometricLockEnabled
+    val maskWidgetAmounts: StateFlow<Boolean> = settings.maskWidgetAmounts
     val autoBackupTreeUri: StateFlow<String?> = settings.autoBackupTreeUri
     val autoBackupSchedule: StateFlow<AutoBackupSchedule> = settings.autoBackupSchedule
     val lastAutoBackupMillis: StateFlow<Long> = settings.lastAutoBackupMillis
@@ -231,6 +232,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setShakeEnabled(enabled: Boolean) = settings.setShakeEnabled(enabled)
     fun setShakeSensitivity(sensitivity: ShakeSensitivity) = settings.setShakeSensitivity(sensitivity)
     fun setBiometricLockEnabled(enabled: Boolean) = settings.setBiometricLockEnabled(enabled)
+    fun setMaskWidgetAmounts(masked: Boolean) {
+        settings.setMaskWidgetAmounts(masked)
+        viewModelScope.launch { repository.refreshWidget() }
+    }
 
     fun setAutoBackupFolder(uri: Uri) {
         settings.setAutoBackupTreeUri(uri.toString())

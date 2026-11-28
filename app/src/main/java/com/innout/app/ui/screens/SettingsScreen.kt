@@ -97,6 +97,7 @@ fun SettingsScreen(
     val shakeEnabled by vm.shakeEnabled.collectAsStateWithLifecycle()
     val shakeSensitivity by vm.shakeSensitivity.collectAsStateWithLifecycle()
     val biometricLockEnabled by vm.biometricLockEnabled.collectAsStateWithLifecycle()
+    val maskWidgetAmounts by vm.maskWidgetAmounts.collectAsStateWithLifecycle()
     val autoBackupTreeUri by vm.autoBackupTreeUri.collectAsStateWithLifecycle()
     val autoBackupSchedule by vm.autoBackupSchedule.collectAsStateWithLifecycle()
     val lastAutoBackupMillis by vm.lastAutoBackupMillis.collectAsStateWithLifecycle()
@@ -421,6 +422,25 @@ fun SettingsScreen(
                 }
                 biometricMessage?.let {
                     Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text("Mask widget amounts", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            "Hide balance & spending figures on your home-screen widget (••••)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = maskWidgetAmounts,
+                        onCheckedChange = vm::setMaskWidgetAmounts,
+                    )
                 }
             }
 

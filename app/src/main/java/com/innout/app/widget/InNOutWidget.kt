@@ -12,9 +12,12 @@ import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
+import androidx.glance.action.ActionParameters
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.LinearProgressIndicator
+import androidx.glance.appwidget.action.ActionCallback
+import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
@@ -65,12 +68,25 @@ private data class WidgetData(
     val budgetFraction: Float,
     val budgetLine: String?,
     val overBudget: Boolean,
+    val masked: Boolean,
     val quickCategories: List<WidgetCategoryButton>,
 )
 
+class ToggleWidgetMaskAction : ActionCallback {
+    override suspend fun onAction(
+        context: Context,
+        glanceId: GlanceId,
+        parameters: ActionParameters,
+    ) {
+        val settings = InNOutRepository.get(context).settings
+        settings.setMaskWidgetAmounts(!settings.maskWidgetAmounts.value)
+        InNOutWidget.refresh(context)
+    }
+}
+
 /**
- * Home-screen widget: this month's net cashflow, income vs. spending, budget progress,
- * a "+ Add" button, and one-tap category shortcut buttons to open [QuickAddActivity].
+ * Home-screen widget: this month's spending, income vs. net, budget progress,
+ * a quick privacy mask toggle, "+ Add", and category shortcut buttons to open [QuickAddActivity].
  */
 class InNOutWidget : GlanceAppWidget() {
 
@@ -81,6 +97,7 @@ class InNOutWidget : GlanceAppWidget() {
         val initialCurrency = SettingsStore.readCurrency(context)
         val initialCatalog = repository.settings.catalog.value
         val initialFavIds = SettingsStore.readFavouriteCategoryIds(context)
+        val initialMasked = SettingsStore.readMaskWidgetAmounts(context)
 
         provideContent {
             val transactions by repository.transactions.collectAsState(initial = initialTransactions)
@@ -88,14 +105,16 @@ class InNOutWidget : GlanceAppWidget() {
             val currency by repository.settings.currency.collectAsState(initial = initialCurrency)
             val catalog by repository.settings.catalog.collectAsState(initial = initialCatalog)
             val favIds by repository.settings.favouriteCategoryIds.collectAsState(initial = initialFavIds)
+            val masked by repository.settings.maskWidgetAmounts.collectAsState(initial = initialMasked)
 
-            val data = remember(transactions, budgets, currency, catalog, favIds) {
+            val data = remember(transactions, budgets, currency, catalog, favIds, masked) {
                 buildWidgetData(
                     transactions = transactions,
                     budgets = budgets,
                     currency = currency,
                     catalog = catalog,
                     favouriteCategoryIds = favIds,
+                    masked = masked,
                 )
             }
             GlanceTheme { WidgetContent(context, data) }
@@ -108,6 +127,7 @@ class InNOutWidget : GlanceAppWidget() {
         currency: String,
         catalog: CategoryCatalog,
         favouriteCategoryIds: List<String>,
+        masked: Boolean,
     ): WidgetData {
         val today = LocalDate.now()
 
@@ -128,6 +148,7 @@ class InNOutWidget : GlanceAppWidget() {
 
         val budgetLine = when {
             budget <= 0 -> null
+            masked -> "Budget ${(fraction * 100).toInt()}% used"
             over -> "${Money.format(state.totalSpent - budget, currency)} over budget"
             else -> {
                 val left = Money.format(budget - state.totalSpent, currency)
@@ -151,14 +172,15 @@ class InNOutWidget : GlanceAppWidget() {
 
         return WidgetData(
             monthTitle = "${Month.of(today.monthValue).getDisplayName(JavaTextStyle.FULL, Locale.getDefault())} ${today.year}",
-            net = (if (net < 0) "−" else "") + Money.format(abs(net), currency),
+            net = if (masked) "••••" else (if (net < 0) "−" else "") + Money.format(abs(net), currency),
             netIsNegative = net < 0,
-            income = Money.format(state.totalIncome, currency),
-            spent = Money.format(state.totalSpent, currency),
+            income = if (masked) "••••" else Money.format(state.totalIncome, currency),
+            spent = if (masked) "••••" else Money.format(state.totalSpent, currency),
             budget = budget,
             budgetFraction = fraction,
             budgetLine = budgetLine,
             overBudget = over,
+            masked = masked,
             quickCategories = quickButtons,
         )
     }
@@ -210,6 +232,20 @@ private fun WidgetContent(context: Context, data: WidgetData) {
             )
             Box(
                 modifier = GlanceModifier
+                    .background(ForestTrack)
+                    .cornerRadius(14.dp)
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                    .clickable(actionRunCallback<ToggleWidgetMaskAction>()),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = if (data.masked) "Show" else "Hide",
+                    style = TextStyle(color = HeroInk, fontSize = 11.sp, fontWeight = FontWeight.Medium),
+                )
+            }
+            Spacer(GlanceModifier.width(6.dp))
+            Box(
+                modifier = GlanceModifier
                     .background(LimeAccent)
                     .cornerRadius(14.dp)
                     .padding(horizontal = 12.dp, vertical = 4.dp)
@@ -226,15 +262,15 @@ private fun WidgetContent(context: Context, data: WidgetData) {
         Spacer(GlanceModifier.height(4.dp))
 
         Text(
-            text = data.net,
+            text = data.spent,
             style = TextStyle(
-                color = if (data.netIsNegative) ExpenseRed else LimeAccent,
+                color = if (data.overBudget && !data.masked) ExpenseRed else LimeAccent,
                 fontSize = 24.sp,
                 fontWeight = FontWeight.Bold,
             ),
         )
         Text(
-            text = "Left this month",
+            text = "Spent this month",
             style = TextStyle(color = HeroMuted, fontSize = 11.sp),
         )
 
@@ -249,10 +285,14 @@ private fun WidgetContent(context: Context, data: WidgetData) {
                 )
             }
             Column(modifier = GlanceModifier.defaultWeight()) {
-                Text("Spent", style = TextStyle(color = HeroMuted, fontSize = 11.sp))
+                Text("Net", style = TextStyle(color = HeroMuted, fontSize = 11.sp))
                 Text(
-                    data.spent,
-                    style = TextStyle(color = ExpenseRed, fontSize = 14.sp, fontWeight = FontWeight.Bold),
+                    data.net,
+                    style = TextStyle(
+                        color = if (!data.masked && data.netIsNegative) ExpenseRed else HeroInk,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                    ),
                 )
             }
         }
