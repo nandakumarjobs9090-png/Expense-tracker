@@ -1,14 +1,17 @@
 package com.innout.app.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,6 +24,10 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -35,6 +42,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -47,10 +55,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -100,11 +111,37 @@ fun HomeScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Home") },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                ),
+                title = {
+                    Text(
+                        text = buildAnnotatedString {
+                            append("IN ")
+                            withStyle(SpanStyle(color = MaterialTheme.colorScheme.primary)) {
+                                append("N")
+                            }
+                            append(" OUT")
+                        },
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                },
                 actions = {
-                    TextButton(onClick = onAdd) {
-                        Icon(Icons.Filled.Add, contentDescription = null)
-                        Text("Add", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp))
+                    Button(
+                        onClick = onAdd,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = colors.heroAccent,
+                            contentColor = Color(0xFF0F2E22),
+                        ),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                        modifier = Modifier
+                            .padding(end = 12.dp)
+                            .height(36.dp),
+                    ) {
+                        Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Text("Add", fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp))
                     }
                 },
             )
@@ -117,49 +154,67 @@ fun HomeScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            // ---- header: cashflow + budget ----
-            SectionCard {
-                Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Monthly Cashflow", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(
-                        text = Money.format(analytics.netCashflow, currency),
-                        fontSize = 38.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (analytics.netCashflow >= 0) colors.green else colors.red,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Metric("Income", Money.format(analytics.totalIncome, currency), colors.green, Modifier.weight(1f))
-                    VerticalRule()
-                    Metric("Spent", Money.format(analytics.totalSpent, currency), MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
-                    VerticalRule()
-                    Metric(
-                        "Net", Money.format(analytics.netCashflow, currency),
-                        if (analytics.netCashflow >= 0) colors.green else colors.red, Modifier.weight(1f),
-                    )
-                }
-                if (analytics.budget > 0) {
-                    val progress = (analytics.totalSpent / analytics.budget).coerceAtMost(1.0).toFloat()
-                    val progressColor = when {
-                        progress < 0.75f -> colors.blue
-                        progress < 0.9f -> colors.orange
-                        else -> colors.red
-                    }
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        LinearProgressIndicator(
-                            progress = { progress },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(8.dp)
-                                .clip(RoundedCornerShape(6.dp)),
-                            color = progressColor,
-                            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+            // ---- hero card: cashflow + budget ----
+            val netAccent = if (analytics.netCashflow >= 0) colors.heroAccent else Color(0xFFFF6B5E)
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = colors.heroCard),
+                border = BorderStroke(1.dp, colors.heroBorder),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+            ) {
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            text = "LEFT THIS MONTH",
+                            style = MaterialTheme.typography.labelMedium,
+                            letterSpacing = 1.sp,
+                            color = colors.heroMuted,
                         )
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("${(progress * 100).toInt()}% of budget", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("${analytics.daysRemainingInMonth} days left", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            text = Money.format(analytics.netCashflow, currency),
+                            style = MaterialTheme.typography.displaySmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = netAccent,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        HeroMetric("Income", Money.format(analytics.totalIncome, currency), Color(0xFF3DDC84), colors.heroMuted, Modifier.weight(1f))
+                        Box(Modifier.width(1.dp).height(28.dp).background(colors.heroTrack))
+                        HeroMetric("Spent", Money.format(analytics.totalSpent, currency), colors.heroInk, colors.heroMuted, Modifier.weight(1f))
+                        Box(Modifier.width(1.dp).height(28.dp).background(colors.heroTrack))
+                        HeroMetric("Net", Money.format(analytics.netCashflow, currency), netAccent, colors.heroMuted, Modifier.weight(1f))
+                    }
+                    if (analytics.budget > 0) {
+                        val progress = (analytics.totalSpent / analytics.budget).coerceAtMost(1.0).toFloat()
+                        val progressColor = when {
+                            progress < 0.75f -> Color(0xFF3DDC84)
+                            progress < 0.9f -> Color(0xFFF59E0B)
+                            else -> Color(0xFFFF6B5E)
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            LinearProgressIndicator(
+                                progress = { progress },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(8.dp)
+                                    .clip(RoundedCornerShape(6.dp)),
+                                color = progressColor,
+                                trackColor = colors.heroTrack,
+                            )
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("${(progress * 100).toInt()}% of budget", style = MaterialTheme.typography.bodySmall, color = colors.heroMuted)
+                                Text("${analytics.daysRemainingInMonth} days left", style = MaterialTheme.typography.bodySmall, color = colors.heroMuted)
+                            }
                         }
                     }
                 }
@@ -570,6 +625,14 @@ private fun Metric(title: String, value: String, color: Color, modifier: Modifie
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(title, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun HeroMetric(title: String, value: String, color: Color, labelColor: Color, modifier: Modifier = Modifier) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(title, style = MaterialTheme.typography.labelMedium, color = labelColor)
+        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

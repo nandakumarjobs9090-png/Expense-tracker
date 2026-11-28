@@ -44,6 +44,7 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -83,6 +84,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.innout.app.data.CategoryCatalog
@@ -399,6 +401,7 @@ private fun QuickAddSheet(
             .imePadding(),
         contentAlignment = Alignment.BottomCenter,
     ) {
+        val colors = InNOutTheme.colors
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
@@ -408,26 +411,51 @@ private fun QuickAddSheet(
                     onClick = {},
                 ),
             shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            tonalElevation = 4.dp,
+            color = if (colors.isDark) colors.heroCard else MaterialTheme.colorScheme.surfaceContainerLow,
+            border = BorderStroke(1.dp, if (colors.isDark) colors.heroBorder else MaterialTheme.colorScheme.outlineVariant),
+            tonalElevation = 0.dp,
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
                 Box(
                     modifier = Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .width(36.dp)
-                        .height(4.dp)
-                        .background(
-                            MaterialTheme.colorScheme.outlineVariant,
-                            RoundedCornerShape(2.dp),
-                        ),
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .background(colors.heroAccent),
                 )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 20.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = if (editingId != null) "EDIT ENTRY" else "QUICK ADD",
+                            style = MaterialTheme.typography.labelMedium,
+                            letterSpacing = 1.2.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Box(
+                            modifier = Modifier
+                                .width(36.dp)
+                                .height(4.dp)
+                                .background(
+                                    MaterialTheme.colorScheme.outlineVariant,
+                                    RoundedCornerShape(2.dp),
+                                ),
+                        )
+                        Text(
+                            text = "IN N OUT",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
 
                 // Undo / edit last quick entry bar
                 if (editingId == null && lastQuickTx != null) {
@@ -637,12 +665,21 @@ private fun QuickAddSheet(
                 // (e) Save button
                 Button(
                     onClick = ::submit,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.heroAccent,
+                        contentColor = Color(0xFF0F2E22),
+                    ),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp),
                 ) {
-                    Text(if (editingId != null) "Update" else "Save")
+                    Text(
+                        text = if (editingId != null) "Update" else "Save",
+                        fontWeight = FontWeight.Bold,
+                    )
                 }
+            }
             }
         }
     }

@@ -110,7 +110,7 @@ class InNOutWidget : GlanceAppWidget() {
         val ordered = visible.filter { it.id in favIds } + visible.filter { it.id !in favIds }
         val quickButtons = ordered.take(4).map { cat ->
             val parsedColor = runCatching { android.graphics.Color.parseColor(cat.colorHex) }
-                .getOrDefault(0xFF0A84FF.toInt())
+                .getOrDefault(0xFF0A6B43.toInt())
             WidgetCategoryButton(
                 id = cat.id,
                 label = cat.displayName.take(9),
@@ -133,9 +133,13 @@ class InNOutWidget : GlanceAppWidget() {
     }
 }
 
-private val IncomeGreen = ColorProvider(Color(0xFF30D158))
-private val ExpenseRed = ColorProvider(Color(0xFFFF6961))
-private val BrandBlue = ColorProvider(Color(0xFF0A84FF))
+private val ForestBg = ColorProvider(Color(0xFF0F2E22))
+private val ForestTrack = ColorProvider(Color(0xFF1B3A2B))
+private val HeroInk = ColorProvider(Color(0xFFEAF3EC))
+private val HeroMuted = ColorProvider(Color(0xFF93A89B))
+private val LimeAccent = ColorProvider(Color(0xFFB8F27C))
+private val IncomeGreen = ColorProvider(Color(0xFF3DDC84))
+private val ExpenseRed = ColorProvider(Color(0xFFFF6B5E))
 
 @androidx.compose.runtime.Composable
 private fun WidgetContent(context: Context, data: WidgetData) {
@@ -151,7 +155,7 @@ private fun WidgetContent(context: Context, data: WidgetData) {
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
-            .background(GlanceTheme.colors.widgetBackground)
+            .background(ForestBg)
             .cornerRadius(24.dp)
             .padding(14.dp)
             .clickable(openApp),
@@ -161,7 +165,7 @@ private fun WidgetContent(context: Context, data: WidgetData) {
             Text(
                 text = data.monthTitle,
                 style = TextStyle(
-                    color = GlanceTheme.colors.onSurfaceVariant,
+                    color = HeroMuted,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
                 ),
@@ -169,7 +173,7 @@ private fun WidgetContent(context: Context, data: WidgetData) {
             )
             Box(
                 modifier = GlanceModifier
-                    .background(BrandBlue)
+                    .background(LimeAccent)
                     .cornerRadius(14.dp)
                     .padding(horizontal = 12.dp, vertical = 4.dp)
                     .clickable(openAdd),
@@ -177,7 +181,7 @@ private fun WidgetContent(context: Context, data: WidgetData) {
             ) {
                 Text(
                     text = "+ Add",
-                    style = TextStyle(color = ColorProvider(Color.White), fontSize = 12.sp, fontWeight = FontWeight.Bold),
+                    style = TextStyle(color = ForestBg, fontSize = 12.sp, fontWeight = FontWeight.Bold),
                 )
             }
         }
@@ -187,28 +191,28 @@ private fun WidgetContent(context: Context, data: WidgetData) {
         Text(
             text = data.net,
             style = TextStyle(
-                color = if (data.netIsNegative) ExpenseRed else GlanceTheme.colors.onSurface,
+                color = if (data.netIsNegative) ExpenseRed else LimeAccent,
                 fontSize = 24.sp,
                 fontWeight = FontWeight.Bold,
             ),
         )
         Text(
-            text = "Net this month",
-            style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 11.sp),
+            text = "Left this month",
+            style = TextStyle(color = HeroMuted, fontSize = 11.sp),
         )
 
         Spacer(GlanceModifier.height(6.dp))
 
         Row(modifier = GlanceModifier.fillMaxWidth()) {
             Column(modifier = GlanceModifier.defaultWeight()) {
-                Text("Income", style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 11.sp))
+                Text("Income", style = TextStyle(color = HeroMuted, fontSize = 11.sp))
                 Text(
                     data.income,
                     style = TextStyle(color = IncomeGreen, fontSize = 14.sp, fontWeight = FontWeight.Bold),
                 )
             }
             Column(modifier = GlanceModifier.defaultWeight()) {
-                Text("Spent", style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 11.sp))
+                Text("Spent", style = TextStyle(color = HeroMuted, fontSize = 11.sp))
                 Text(
                     data.spent,
                     style = TextStyle(color = ExpenseRed, fontSize = 14.sp, fontWeight = FontWeight.Bold),
@@ -221,15 +225,15 @@ private fun WidgetContent(context: Context, data: WidgetData) {
             LinearProgressIndicator(
                 progress = data.budgetFraction,
                 modifier = GlanceModifier.fillMaxWidth().height(6.dp),
-                color = if (data.overBudget) ExpenseRed else BrandBlue,
-                backgroundColor = GlanceTheme.colors.surfaceVariant,
+                color = if (data.overBudget) ExpenseRed else IncomeGreen,
+                backgroundColor = ForestTrack,
             )
             Spacer(GlanceModifier.height(4.dp))
             Row(modifier = GlanceModifier.fillMaxWidth()) {
                 Text(
                     text = data.budgetLine,
                     style = TextStyle(
-                        color = if (data.overBudget) ExpenseRed else GlanceTheme.colors.onSurfaceVariant,
+                        color = if (data.overBudget) ExpenseRed else HeroMuted,
                         fontSize = 11.sp,
                     ),
                 )
