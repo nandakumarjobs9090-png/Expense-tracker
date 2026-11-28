@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Download Latest APK
+    url: https://github.com/nandakumarjobs9090-png/Expense-tracker/releases/latest
+    about: Get the latest release build of IN N OUT
+  - name: Live Product Website
+    url: https://in-n-out-tracker.web.app
+    about: Interactive web showcase and install instructions

@@ -4,12 +4,12 @@
 
 **Private, offline-first personal & household finance tracker for Android.**
 
-Track every rupee/dollar coming in and going out—with shake-to-add quick entry, smart notification & SMS capture, receipt scanning, budgets, recurring rules, forecasts, PDF reports, biometric lock, and scheduled backups.
+Track every rupee or dollar coming in and going out—with shake-to-add quick entry, smart notification & bank/UPI SMS capture, receipt scanning, budgets, recurring rules, month-end forecasts, PDF reports, biometric lock, and scheduled backups.
 
-[![Download APK](https://img.shields.io/badge/Download-Latest%20APK%20(Android)-16A34A?style=for-the-badge&logo=android&logoColor=white)](https://github.com/nandakumarjobs9090-png/Expence-tracker/releases/latest/download/IN-N-OUT.apk)
+[![Download APK](https://img.shields.io/badge/Download-Latest%20APK%20(Android)-16A34A?style=for-the-badge&logo=android&logoColor=white)](https://github.com/nandakumarjobs9090-png/Expense-tracker/releases/latest/download/IN-N-OUT.apk)
 [![Website](https://img.shields.io/badge/Website-in--n--out--tracker.web.app-0A6B43?style=for-the-badge&logo=firebase&logoColor=white)](https://in-n-out-tracker.web.app)
-[![Latest Release](https://img.shields.io/github/v/release/nandakumarjobs9090-png/Expence-tracker?style=for-the-badge&color=2563EB&label=Release)](https://github.com/nandakumarjobs9090-png/Expence-tracker/releases/latest)
-[![Android CI](https://img.shields.io/github/actions/workflow/status/nandakumarjobs9090-png/Expence-tracker/android.yml?branch=main&style=for-the-badge&label=Android%20CI&logo=githubactions&logoColor=white)](https://github.com/nandakumarjobs9090-png/Expence-tracker/actions/workflows/android.yml)
+[![Latest Release](https://img.shields.io/github/v/release/nandakumarjobs9090-png/Expense-tracker?style=for-the-badge&color=2563EB&label=Release)](https://github.com/nandakumarjobs9090-png/Expense-tracker/releases/latest)
+[![Android CI](https://img.shields.io/github/actions/workflow/status/nandakumarjobs9090-png/Expense-tracker/android.yml?branch=main&style=for-the-badge&label=Android%20CI&logo=githubactions&logoColor=white)](https://github.com/nandakumarjobs9090-png/Expense-tracker/actions/workflows/android.yml)
 
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.0-7F52FF?style=flat-square&logo=kotlin&logoColor=white)
 ![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white)
@@ -24,21 +24,38 @@ Track every rupee/dollar coming in and going out—with shake-to-add quick entry
 
 | Option | Link | Best For |
 | :--- | :--- | :--- |
-| **Product Website** | [**in-n-out-tracker.web.app**](https://in-n-out-tracker.web.app) | Interactive showcase & mobile download page |
-| **Direct APK (One Tap)** | [**Download `IN-N-OUT.apk`**](https://github.com/nandakumarjobs9090-png/Expence-tracker/releases/latest/download/IN-N-OUT.apk) | Installing straight on your Android phone |
-| **All Releases & Notes** | [**GitHub Releases**](https://github.com/nandakumarjobs9090-png/Expence-tracker/releases) | Viewing changelog & past versions |
-| **CI Build Artifacts** | [**GitHub Actions**](https://github.com/nandakumarjobs9090-png/Expence-tracker/actions/workflows/android.yml) | Downloading raw CI workflow builds |
+| **Product Website** | [**in-n-out-tracker.web.app**](https://in-n-out-tracker.web.app) | Interactive showcase, calculator & mobile download |
+| **Direct APK (One Tap)** | [**Download `IN-N-OUT.apk`**](https://github.com/nandakumarjobs9090-png/Expense-tracker/releases/latest/download/IN-N-OUT.apk) | Installing straight on your Android phone |
+| **Auto-Updates via Obtainium** | Add `https://github.com/nandakumarjobs9090-png/Expense-tracker` in [Obtainium](https://github.com/ImranR98/Obtainium) | Automatic release tracking on Android |
+| **All Releases & Notes** | [**GitHub Releases**](https://github.com/nandakumarjobs9090-png/Expense-tracker/releases) | Viewing changelog & past versions |
+| **CI Build Artifacts** | [**GitHub Actions**](https://github.com/nandakumarjobs9090-png/Expense-tracker/actions/workflows/android.yml) | Downloading raw CI workflow builds |
 
 ### Installation Notes (Android)
 
 1. Download **`IN-N-OUT.apk`** on your Android device (Android 8.0 / API 26 or newer) and tap to install.
 2. **If Google Play Protect flags the sideload:** because **IN N OUT** includes optional SMS (`RECEIVE_SMS`) and Notification Listener auto-capture, Play Protect's sideload protection may prompt you.
-   - Tap **More details → Install anyway**, **or** install from a PC with USB debugging via:
+   - Tap **More details → Install anyway**, **or** install from a computer via USB debugging:
      ```bash
      adb install -r IN-N-OUT.apk
      ```
    - On Android 13+, if **Notification Access** shows *"Restricted setting"*, open **Phone Settings → Apps → IN N OUT → ⋮ (top right) → Allow restricted settings**.
-3. **Updating from an older debug build:** if Android reports a package signature conflict when updating, export a JSON backup inside **Settings → Data** first, uninstall the older build, install the new APK, and import your backup.
+3. **Updating from an earlier unsigned debug build:** export a JSON backup in **Settings → Data** first, uninstall the old build, install the new APK, and import your backup. *(Once release keystore secrets are configured in GitHub Actions, updates install seamlessly in place.)*
+
+---
+
+## Screenshots
+
+<div align="center">
+
+| Shake Quick Add (Overlay) | Home & Forecast | Analytics Overview | Transactions & Filters |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/shake-quick-add.png" alt="Shake Quick Add overlay popup over home screen with Undo/Edit, voice/receipt OCR, and quick-amount chips" width="200" /> | <img src="docs/screenshots/home.png" alt="Home screen showing Monthly Cashflow, Month-End Forecast, Savings Goals, and Recent Spending" width="200" /> | <img src="docs/screenshots/analytics.png" alt="Analytics screen with Overview, Trends, Insights, Budget tabs and Daily Spending chart" width="200" /> | <img src="docs/screenshots/transactions.png" alt="Transactions screen with search, sort, type/category filters, and grouped items" width="200" /> |
+
+| Automatic Backup & Lock | Shake & Smart Capture | Categories, Data & Updates |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/settings-backup.png" alt="Settings screen showing Automatic Backup schedule, Biometric lock, and Shake to add toggle" width="215" /> | <img src="docs/screenshots/settings-smart.png" alt="Settings screen showing Shake sensitivity, Recurring rules, Evening reminder, and Notification/SMS auto-capture" width="215" /> | <img src="docs/screenshots/settings-about.png" alt="Settings screen showing Category management, JSON Export/Import, and Updates & About" width="215" /> |
+
+</div>
 
 ---
 
@@ -61,7 +78,7 @@ Track every rupee/dollar coming in and going out—with shake-to-add quick entry
 ### Privacy, Security & Backups
 - **100% Local-First Data:** All transactions, budgets, goals, and rules stay on your device in Room/SharedPreferences—no account or cloud lock-in required.
 - **Biometric App Lock:** Gate app launch and resume behind fingerprint, face unlock, or device PIN.
-- **Scheduled Automatic Backup:** Daily or weekly automatic JSON snapshots saved either to the on-device backup folder or a chosen external SAF folder (plus one-tap **Save snapshot to Drive / Files**).
+- **Scheduled Automatic Backup:** Daily or weekly automatic JSON snapshots saved either to the on-device app backup folder or a chosen external SAF folder (plus one-tap **Save snapshot to Drive / Files**).
 - **Git Update Checker:** Built-in check against GitHub Releases and `main` commits alerts you inside **Settings → Updates & About** whenever a newer build ships.
 
 ---
@@ -85,7 +102,7 @@ Track every rupee/dollar coming in and going out—with shake-to-add quick entry
 - **Language & UI:** Kotlin 2.0, Jetpack Compose (Material 3), Material Icons Extended
 - **Persistence & Background:** Room (KSP), WorkManager, DocumentFile (SAF), Jetpack Glance Widget
 - **On-Device Intelligence & Security:** Google ML Kit Text Recognition (`16.0.1`), AndroidX BiometricPrompt
-- **Build Requirements:** JDK 17, Android SDK (compileSdk 35, minSdk 26)
+- **Build Requirements:** JDK 17, Android SDK (`compileSdk 35`, `minSdk 26`)
 
 ```bash
 # Run all unit tests
@@ -102,6 +119,7 @@ Track every rupee/dollar coming in and going out—with shake-to-add quick entry
 ```text
 website/                           Static landing page hosted on Firebase Hosting
 firebase.json, .firebaserc         Firebase Hosting configuration & project binding
+docs/screenshots/                  App screenshots showcased in README
 app/src/main/java/com/innout/app/
   InNOutApplication.kt             App-wide coroutine scope for background saves
   MainActivity.kt, InNOutApp.kt    Biometric gate, navigation shell, snackbars & updates
@@ -149,6 +167,12 @@ app/src/main/java/com/innout/app/
 ```
 
 ---
+
+## Contributing & Support
+
+- Found a bug, want a feature, or want support for a specific bank/UPI SMS template? Open an issue using our [Issue Templates](https://github.com/nandakumarjobs9090-png/Expense-tracker/issues/new/choose).
+- Pull requests and parser improvements are welcome—see [CONTRIBUTING.md](CONTRIBUTING.md).
+- If **IN N OUT** helps you keep track of your money, consider starring the repository!
 
 ## License
 

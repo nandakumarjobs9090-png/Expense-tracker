@@ -1,0 +1,32 @@
+name: Bank / UPI SMS or Notification format
+description: Request support for a bank SMS or payment notification format (mask personal numbers!)
+title: "[Parser]: "
+labels: ["enhancement", "smart-capture"]
+body:
+  - type: markdown
+    attributes:
+      value: "**Privacy reminder:** Replace real account numbers, card digits, phone numbers, and UPI IDs with `XXXX` before submitting."
+  - type: dropdown
+    id: source
+    attributes:
+      label: Message source
+      options:
+        - Bank SMS
+        - Payment app notification (GPay / PhonePe / Paytm / etc.)
+        - Receipt OCR text
+    validations:
+      required: true
+  - type: textarea
+    id: sample
+    attributes:
+      label: Masked sample message
+      placeholder: "e.g. INR 250.00 debited from A/c XX1234 at Swiggy on 28-Nov-26"
+    validations:
+      required: true
+  - type: input
+    id: expected
+    attributes:
+      label: Expected result
+      placeholder: "e.g. Expense · ₹250.00 · Swiggy (Eating Out)"
+    validations:
+      required: true

@@ -1,0 +1,17 @@
+name: Feature request
+description: Suggest an improvement or new capability for IN N OUT
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Feature idea
+      description: What problem does this solve and how should it work?
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Any examples, screenshots, or design notes.

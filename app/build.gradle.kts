@@ -24,13 +24,26 @@ android {
         versionCode = ciRunNumber ?: 1
         versionName = if (ciRunNumber != null) "1.0.$ciRunNumber" else "1.0"
         buildConfigField("String", "GIT_COMMIT_SHA", "\"$gitCommitSha\"")
-        buildConfigField("String", "GITHUB_REPO", "\"nandakumarjobs9090-png/Expence-tracker\"")
+        buildConfigField("String", "GITHUB_REPO", "\"nandakumarjobs9090-png/Expense-tracker\"")
+    }
+
+    val releaseKeystorePath = System.getenv("KEYSTORE_FILE")
+    signingConfigs {
+        if (!releaseKeystorePath.isNullOrBlank() && file(releaseKeystorePath).exists()) {
+            create("release") {
+                storeFile = file(releaseKeystorePath)
+                storePassword = System.getenv("SIGNING_STORE_PASSWORD")
+                keyAlias = System.getenv("SIGNING_KEY_ALIAS")
+                keyPassword = System.getenv("SIGNING_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            signingConfigs.findByName("release")?.let { signingConfig = it }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
