@@ -28,6 +28,7 @@ object Money {
      * Formats [amount] with grouping commas, 2 decimals, and smaller/softer fractional cents
      * (e.g., `$1,240` full size + `.50` scaled to [centsEm] with [centsAlpha]).
      */
+    @Suppress("UNUSED_PARAMETER")
     fun formatStyled(
         amount: Double,
         currencyCode: String,
@@ -60,12 +61,10 @@ object Money {
                     fontWeight = centsWeight,
                 )
             ) {
-                // Soften alpha by letting caller or theme blend; AnnotatedString inherits color if unspecified,
-                // so keep size + weight scaled cleanly (alpha handled safely if color passed or via baseline shift).
                 append(fractionPart)
             }
             if (tail.isNotEmpty()) append(tail)
-        }.also { _ = centsAlpha }
+        }
     }
 
     /** Variant where [baseColor] is provided so cents also receive softer [centsAlpha] tint. */
