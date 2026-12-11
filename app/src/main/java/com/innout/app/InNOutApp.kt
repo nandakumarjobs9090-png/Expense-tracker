@@ -2,10 +2,14 @@ package com.innout.app
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.PieChart
@@ -14,6 +18,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -30,8 +35,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
@@ -47,6 +54,8 @@ import com.innout.app.ui.screens.RecurringScreen
 import com.innout.app.ui.screens.SettingsScreen
 import com.innout.app.ui.screens.TransactionFormScreen
 import com.innout.app.ui.screens.TransactionsScreen
+import com.innout.app.update.AppUpdater
+import com.innout.app.update.InstallUpdateState
 
 private object Routes {
     const val HOME = "home"
@@ -71,11 +80,8 @@ private val tabs = listOf(
 )
 
 /**
- * App shell: bottom navigation for the four tabs, a shared snackbar host, and full-screen routes for the
- * add/edit form and category management.
- *
- * [addRequest] is bumped by the activity each time the "Add transaction" shortcut or widget button launches
- * the app; any value above zero opens the add form once per change.
+ * App shell: bottom navigation for the four tabs, a shared snackbar host, in-app update dialog,
+ * and full-screen routes for the add/edit form, recurring rules, and category management.
  */
 @Composable
 fun InNOutApp(vm: MainViewModel, addRequest: Int) {
@@ -85,6 +91,7 @@ fun InNOutApp(vm: MainViewModel, addRequest: Int) {
     val backStack by nav.currentBackStackEntryAsState()
     val route = backStack?.destination?.route
     val updateInfo by vm.updateInfo.collectAsStateWithLifecycle()
+    val installState by vm.updateInstallState.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) {
         vm.messages.collect { message ->
@@ -93,7 +100,6 @@ fun InNOutApp(vm: MainViewModel, addRequest: Int) {
                 message = message.text,
                 actionLabel = message.actionLabel,
                 withDismissAction = message.actionLabel == null,
-                // Without this, a snackbar with an action never times out and blocks later messages.
                 duration = SnackbarDuration.Short,
             )
             if (result == SnackbarResult.ActionPerformed) message.onAction?.invoke()
@@ -107,7 +113,6 @@ fun InNOutApp(vm: MainViewModel, addRequest: Int) {
     val showBottomBar = route in tabs.map { it.route }
 
     Scaffold(
-        // Each screen has its own Scaffold that handles insets; the shell only reserves bar space.
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
@@ -128,9 +133,9 @@ fun InNOutApp(vm: MainViewModel, addRequest: Int) {
                                 icon = { Icon(tab.icon, contentDescription = null) },
                                 label = { Text(tab.label) },
                                 colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    selectedTextColor = MaterialTheme.colorScheme.onBackground,
-                                    indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
+                                    selectedIconColor = MaterialTheme.colorScheme.primary,
+                                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                                    indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
                                     unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                     unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                 ),
@@ -194,23 +199,107 @@ fun InNOutApp(vm: MainViewModel, addRequest: Int) {
     }
 
     updateInfo?.let { info ->
+        val downloading = installState as? InstallUpdateState.Downloading
+        val needsPerm = installState is InstallUpdateState.NeedsInstallPermission
+        val errorState = installState as? InstallUpdateState.Error
+
         AlertDialog(
-            onDismissRequest = vm::dismissUpdate,
+            onDismissRequest = {
+                if (downloading == null) vm.dismissUpdate()
+            },
+            shape = RoundedCornerShape(28.dp),
             title = { Text(info.title) },
-            text = { Text(info.message) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        vm.dismissUpdate()
-                        runCatching {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(info.url)))
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(info.message)
+                    if (downloading != null) {
+                        val pctText = downloading.progress?.let { "Downloading ${(it * 100).toInt()}%…" }
+                            ?: "Downloading update APK…"
+                        Text(pctText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                        if (downloading.progress != null) {
+                            LinearProgressIndicator(
+                                progress = { downloading.progress },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(6.dp)
+                                    .clip(RoundedCornerShape(4.dp)),
+                            )
+                        } else {
+                            LinearProgressIndicator(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(6.dp)
+                                    .clip(RoundedCornerShape(4.dp)),
+                            )
                         }
-                    },
-                ) { Text("Get update") }
+                    }
+                    if (needsPerm) {
+                        Text(
+                            "Allow \"Install unknown apps\" for IN N OUT so it can update itself directly.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    if (errorState != null) {
+                        Text(
+                            errorState.message,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                when {
+                    downloading != null -> Unit
+                    needsPerm -> {
+                        TextButton(
+                            onClick = {
+                                vm.suppressLockOnce = true
+                                vm.resetUpdateInstallState()
+                                runCatching {
+                                    context.startActivity(AppUpdater.buildInstallPermissionIntent(context))
+                                }
+                            },
+                        ) { Text("Allow installs") }
+                    }
+                    else -> {
+                        TextButton(
+                            onClick = { vm.installAvailableUpdate(context, info) },
+                        ) {
+                            Text(if (info.apkUrl != null) "Update now" else "Open release")
+                        }
+                    }
+                }
             },
             dismissButton = {
-                TextButton(onClick = vm::dismissUpdate) { Text("Later") }
+                if (downloading == null) {
+                    RowButtons(
+                        showBrowserFallback = info.apkUrl != null && errorState != null,
+                        onOpenBrowser = {
+                            vm.dismissUpdate()
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(info.url)))
+                            }
+                        },
+                        onLater = { vm.dismissUpdate() },
+                    )
+                }
             },
         )
+    }
+}
+
+@Composable
+private fun RowButtons(
+    showBrowserFallback: Boolean,
+    onOpenBrowser: () -> Unit,
+    onLater: () -> Unit,
+) {
+    androidx.compose.foundation.layout.Row {
+        if (showBrowserFallback) {
+            TextButton(onClick = onOpenBrowser) { Text("Open link") }
+        }
+        TextButton(onClick = onLater) { Text("Later") }
     }
 }

@@ -102,6 +102,17 @@ class SettingsStore(context: Context) {
     private val _lastQuickTransactionId = MutableStateFlow(prefs.getString(KEY_LAST_QUICK_TX_ID, null))
     val lastQuickTransactionId: StateFlow<String?> = _lastQuickTransactionId.asStateFlow()
 
+    private val _lastQuickSavedAtMillis = MutableStateFlow(prefs.getLong(KEY_LAST_QUICK_SAVED_AT_MILLIS, 0L))
+    val lastQuickSavedAtMillis: StateFlow<Long> = _lastQuickSavedAtMillis.asStateFlow()
+
+    private val _defaultPaymentMethod = MutableStateFlow(
+        PaymentMethod.fromKey(prefs.getString(KEY_DEFAULT_PAYMENT_METHOD, null))
+    )
+    val defaultPaymentMethod: StateFlow<PaymentMethod> = _defaultPaymentMethod.asStateFlow()
+
+    private val _updateSourceUrl = MutableStateFlow(prefs.getString(KEY_UPDATE_SOURCE_URL, null).orEmpty())
+    val updateSourceUrl: StateFlow<String> = _updateSourceUrl.asStateFlow()
+
     private val _autoCaptureNotificationsEnabled = MutableStateFlow(
         prefs.getBoolean(KEY_AUTO_CAPTURE_NOTIFICATIONS, false)
     )
@@ -266,9 +277,25 @@ class SettingsStore(context: Context) {
         prefs.edit().putString(KEY_QUICK_AMOUNTS, json.encodeToString(finalAmounts)).apply()
     }
 
-    fun setLastQuickTransactionId(id: String?) {
+    fun setLastQuickTransactionId(id: String?, savedAtMillis: Long = System.currentTimeMillis()) {
         _lastQuickTransactionId.value = id
-        prefs.edit().putString(KEY_LAST_QUICK_TX_ID, id).apply()
+        val finalMillis = if (id == null) 0L else savedAtMillis
+        _lastQuickSavedAtMillis.value = finalMillis
+        prefs.edit()
+            .putString(KEY_LAST_QUICK_TX_ID, id)
+            .putLong(KEY_LAST_QUICK_SAVED_AT_MILLIS, finalMillis)
+            .apply()
+    }
+
+    fun setDefaultPaymentMethod(method: PaymentMethod) {
+        _defaultPaymentMethod.value = method
+        prefs.edit().putString(KEY_DEFAULT_PAYMENT_METHOD, method.key).apply()
+    }
+
+    fun setUpdateSourceUrl(source: String) {
+        val cleaned = source.trim()
+        _updateSourceUrl.value = cleaned
+        prefs.edit().putString(KEY_UPDATE_SOURCE_URL, cleaned).apply()
     }
 
     fun setAutoCaptureNotificationsEnabled(enabled: Boolean) {
@@ -317,6 +344,9 @@ class SettingsStore(context: Context) {
         _favouriteCategoryIds.value = emptyList()
         _quickAmounts.value = DEFAULT_QUICK_AMOUNTS
         _lastQuickTransactionId.value = null
+        _lastQuickSavedAtMillis.value = 0L
+        _defaultPaymentMethod.value = PaymentMethod.UNSPECIFIED
+        _updateSourceUrl.value = ""
         _autoCaptureNotificationsEnabled.value = false
         _autoCaptureSmsEnabled.value = false
         _catalog.value = CategoryCatalog(CategoryCatalog.initialState())
@@ -384,6 +414,9 @@ class SettingsStore(context: Context) {
         private const val KEY_FAVOURITE_CATEGORIES = "favouriteCategoryIDs"
         private const val KEY_QUICK_AMOUNTS = "quickAmounts"
         private const val KEY_LAST_QUICK_TX_ID = "lastQuickTransactionID"
+        private const val KEY_LAST_QUICK_SAVED_AT_MILLIS = "lastQuickSavedAtMillis"
+        private const val KEY_DEFAULT_PAYMENT_METHOD = "defaultPaymentMethod"
+        private const val KEY_UPDATE_SOURCE_URL = "updateSourceUrl"
         private const val KEY_AUTO_CAPTURE_NOTIFICATIONS = "autoCaptureNotifications"
         private const val KEY_AUTO_CAPTURE_SMS = "autoCaptureSms"
         private const val KEY_CATALOG = "categoryCatalogState"

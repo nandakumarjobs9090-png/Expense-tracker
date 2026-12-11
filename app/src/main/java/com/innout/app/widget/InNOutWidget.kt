@@ -64,6 +64,9 @@ private data class WidgetData(
     val netIsNegative: Boolean,
     val income: String,
     val spent: String,
+    val debitSpent: String,
+    val creditSpent: String,
+    val showCardSplit: Boolean,
     val budget: Double,
     val budgetFraction: Float,
     val budgetLine: String?,
@@ -162,7 +165,7 @@ class InNOutWidget : GlanceAppWidget() {
         val ordered = visible.filter { it.id in favSet } + visible.filter { it.id !in favSet }
         val quickButtons = ordered.take(4).map { cat ->
             val parsedColor = runCatching { android.graphics.Color.parseColor(cat.colorHex) }
-                .getOrDefault(0xFF0A6B43.toInt())
+                .getOrDefault(0xFF2B6CF6.toInt())
             WidgetCategoryButton(
                 id = cat.id,
                 label = cat.displayName.take(9),
@@ -176,6 +179,9 @@ class InNOutWidget : GlanceAppWidget() {
             netIsNegative = net < 0,
             income = if (masked) "••••" else Money.format(state.totalIncome, currency),
             spent = if (masked) "••••" else Money.format(state.totalSpent, currency),
+            debitSpent = if (masked) "••••" else Money.format(state.debitSpent, currency),
+            creditSpent = if (masked) "••••" else Money.format(state.creditSpent, currency),
+            showCardSplit = state.debitSpent > 0.0 || state.creditSpent > 0.0,
             budget = budget,
             budgetFraction = fraction,
             budgetLine = budgetLine,
@@ -192,11 +198,12 @@ class InNOutWidget : GlanceAppWidget() {
     }
 }
 
-private val ForestBg = ColorProvider(Color(0xFF0F2E22))
-private val ForestTrack = ColorProvider(Color(0xFF1B3A2B))
-private val HeroInk = ColorProvider(Color(0xFFEAF3EC))
-private val HeroMuted = ColorProvider(Color(0xFF93A89B))
-private val LimeAccent = ColorProvider(Color(0xFFB8F27C))
+private val IslandBg = ColorProvider(Color(0xFF0A0C0E))
+private val IslandTrack = ColorProvider(Color(0xFF171B23))
+private val HeroInk = ColorProvider(Color(0xFFF3F6F8))
+private val HeroMuted = ColorProvider(Color(0xFF8E98A8))
+private val SapphireAccent = ColorProvider(Color(0xFF3474FF))
+private val CreditSky = ColorProvider(Color(0xFF60A5FA))
 private val IncomeGreen = ColorProvider(Color(0xFF3DDC84))
 private val ExpenseRed = ColorProvider(Color(0xFFFF6B5E))
 
@@ -214,8 +221,8 @@ private fun WidgetContent(context: Context, data: WidgetData) {
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
-            .background(ForestBg)
-            .cornerRadius(24.dp)
+            .background(IslandBg)
+            .cornerRadius(26.dp)
             .padding(14.dp)
             .clickable(openApp),
         verticalAlignment = Alignment.Vertical.Top,
@@ -232,7 +239,7 @@ private fun WidgetContent(context: Context, data: WidgetData) {
             )
             Box(
                 modifier = GlanceModifier
-                    .background(ForestTrack)
+                    .background(IslandTrack)
                     .cornerRadius(14.dp)
                     .padding(horizontal = 10.dp, vertical = 4.dp)
                     .clickable(actionRunCallback<ToggleWidgetMaskAction>()),
@@ -246,7 +253,7 @@ private fun WidgetContent(context: Context, data: WidgetData) {
             Spacer(GlanceModifier.width(6.dp))
             Box(
                 modifier = GlanceModifier
-                    .background(LimeAccent)
+                    .background(SapphireAccent)
                     .cornerRadius(14.dp)
                     .padding(horizontal = 12.dp, vertical = 4.dp)
                     .clickable(openAdd),
@@ -254,7 +261,7 @@ private fun WidgetContent(context: Context, data: WidgetData) {
             ) {
                 Text(
                     text = "+ Add",
-                    style = TextStyle(color = ForestBg, fontSize = 12.sp, fontWeight = FontWeight.Bold),
+                    style = TextStyle(color = HeroInk, fontSize = 12.sp, fontWeight = FontWeight.Bold),
                 )
             }
         }
@@ -264,7 +271,7 @@ private fun WidgetContent(context: Context, data: WidgetData) {
         Text(
             text = data.spent,
             style = TextStyle(
-                color = if (data.overBudget && !data.masked) ExpenseRed else LimeAccent,
+                color = if (data.overBudget && !data.masked) ExpenseRed else HeroInk,
                 fontSize = 24.sp,
                 fontWeight = FontWeight.Bold,
             ),
@@ -273,6 +280,22 @@ private fun WidgetContent(context: Context, data: WidgetData) {
             text = "Spent this month",
             style = TextStyle(color = HeroMuted, fontSize = 11.sp),
         )
+
+        if (data.showCardSplit) {
+            Spacer(GlanceModifier.height(4.dp))
+            Row(modifier = GlanceModifier.fillMaxWidth()) {
+                Text(
+                    text = "• Debit ${data.debitSpent}",
+                    style = TextStyle(color = ExpenseRed, fontSize = 11.sp, fontWeight = FontWeight.Medium),
+                    modifier = GlanceModifier.defaultWeight(),
+                )
+                Text(
+                    text = "• Credit ${data.creditSpent}",
+                    style = TextStyle(color = CreditSky, fontSize = 11.sp, fontWeight = FontWeight.Medium),
+                    modifier = GlanceModifier.defaultWeight(),
+                )
+            }
+        }
 
         Spacer(GlanceModifier.height(6.dp))
 
@@ -302,8 +325,8 @@ private fun WidgetContent(context: Context, data: WidgetData) {
             LinearProgressIndicator(
                 progress = data.budgetFraction,
                 modifier = GlanceModifier.fillMaxWidth().height(6.dp),
-                color = if (data.overBudget) ExpenseRed else IncomeGreen,
-                backgroundColor = ForestTrack,
+                color = if (data.overBudget) ExpenseRed else SapphireAccent,
+                backgroundColor = IslandTrack,
             )
             Spacer(GlanceModifier.height(4.dp))
             Row(modifier = GlanceModifier.fillMaxWidth()) {

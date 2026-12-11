@@ -21,6 +21,8 @@ import java.util.UUID
  */
 object CapturedTransactionDispatcher {
 
+    private const val DUPLICATE_WINDOW_MS = 90_000L
+
     suspend fun handleParsed(
         context: Context,
         repo: InNOutRepository,
@@ -37,6 +39,19 @@ object CapturedTransactionDispatcher {
             ?: catalog.preferredCategoryId(settings.defaultCategoryId.value)
         val categoryName = catalog.category(categoryId).displayName
         val currencyCode = settings.currency.value
+
+        // Skip near-simultaneous duplicate alerts (e.g., bank SMS + UPI notification for same spend).
+        val existingRecent = repo.currentTransactions().any { existing ->
+            existing.type == parsed.type &&
+                kotlin.math.abs(existing.amount - parsed.amount) < 0.01 &&
+                kotlin.math.abs(existing.dateMillis - timestampMillis) <= DUPLICATE_WINDOW_MS
+        }
+        val pendingRecent = settings.pendingSmsCaptures.value.any { pending ->
+            pending.typeKey == parsed.type.key &&
+                kotlin.math.abs(pending.amount - parsed.amount) < 0.01 &&
+                kotlin.math.abs(pending.timestampMillis - timestampMillis) <= DUPLICATE_WINDOW_MS
+        }
+        if (existingRecent || pendingRecent) return
 
         val needsCardPrompt = parsed.type == TransactionType.EXPENSE &&
             parsed.paymentMethod == null &&

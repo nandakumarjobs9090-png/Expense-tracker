@@ -1,17 +1,12 @@
 package com.innout.app
 
-import android.app.Activity
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
-import android.speech.RecognizerIntent
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
@@ -39,7 +34,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -51,12 +45,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
@@ -66,7 +57,6 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -84,7 +74,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -103,7 +92,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.innout.app.data.AnalyticsCalculator
 import com.innout.app.data.CategoryCatalog
@@ -114,14 +102,11 @@ import com.innout.app.data.Transaction
 import com.innout.app.data.TransactionType
 import com.innout.app.notifications.NotificationHelper
 import com.innout.app.smart.AutoCategorizer
-import com.innout.app.smart.ReceiptScanner
-import com.innout.app.smart.TransactionTextParser
 import com.innout.app.ui.components.CategoryBadge
 import com.innout.app.ui.theme.InNOutTheme
 import com.innout.app.util.Money
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.io.File
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -140,10 +125,12 @@ private val IslandBorder = Color(0xFF252A30)
 private val IslandInk = Color(0xFFF3F6F8)
 private val IslandMuted = Color(0xFF939CA6)
 private val IslandActionBlue = Color(0xFF3474FF)
-private val IslandLime = Color(0xFFB8F27C)
 private val IslandDebitCoral = Color(0xFFFF6B5E)
 private val IslandCreditSky = Color(0xFF60A5FA)
 private val IslandAmber = Color(0xFFF59E0B)
+private val IslandConfirmGreen = Color(0xFF3DDC84)
+
+private const val LAST_ENTRY_VISIBLE_WINDOW_MS = 60_000L
 
 private data class ConfirmedIslandInfo(
     val transaction: Transaction,
@@ -155,8 +142,8 @@ private data class ConfirmedIslandInfo(
 
 /**
  * Floating top Dynamic Island popup shown over other apps (via bank SMS capture, notification,
- * shake trigger, Quick Settings tile, widget, or Share sheet) to quickly log, classify, or edit
- * a transaction without opening [MainActivity].
+ * shake trigger, Quick Settings tile, widget, or Share sheet) for fast expense logging and
+ * Debit/Credit card classification without opening [MainActivity].
  */
 class QuickAddActivity : ComponentActivity() {
 
@@ -178,10 +165,11 @@ class QuickAddActivity : ComponentActivity() {
             val currency by settings.currency.collectAsStateWithLifecycle()
             val catalog by settings.catalog.collectAsStateWithLifecycle()
             val defaultCategoryId by settings.defaultCategoryId.collectAsStateWithLifecycle()
+            val defaultPaymentMethod by settings.defaultPaymentMethod.collectAsStateWithLifecycle()
             val lastUsedCategoryId by settings.lastUsedCategoryId.collectAsStateWithLifecycle()
             val favouriteCategoryIds by settings.favouriteCategoryIds.collectAsStateWithLifecycle()
-            val quickAmounts by settings.quickAmounts.collectAsStateWithLifecycle()
             val lastQuickTxId by settings.lastQuickTransactionId.collectAsStateWithLifecycle()
+            val lastQuickSavedAtMillis by settings.lastQuickSavedAtMillis.collectAsStateWithLifecycle()
             val learnedRules by settings.learnedCategoryRules.collectAsStateWithLifecycle()
             val transactions by repository.transactions.collectAsStateWithLifecycle(initialValue = emptyList())
             val budgets by repository.budgets.collectAsStateWithLifecycle(initialValue = emptyMap())
@@ -225,13 +213,13 @@ class QuickAddActivity : ComponentActivity() {
                     currency = currency,
                     catalog = catalog,
                     defaultCategoryId = defaultCategoryId,
+                    defaultPaymentMethod = defaultPaymentMethod,
                     lastUsedCategoryId = lastUsedCategoryId,
                     favouriteCategoryIds = favouriteCategoryIds,
-                    quickAmounts = quickAmounts,
                     learnedRules = learnedRules,
                     transactions = transactions,
-                    budgets = budgets,
                     lastQuickTx = lastQuickTx,
+                    lastQuickSavedAtMillis = lastQuickSavedAtMillis,
                     directEditTx = directEditTx,
                     initialCategoryExtra = initialCategoryExtra,
                     prefillAmount = prefillAmountExtra,
@@ -282,6 +270,7 @@ class QuickAddActivity : ComponentActivity() {
                     },
                     onCompleteAndClose = { finishAndRemoveTask() },
                     onSave = { existingId, titleOverride, amount, type, category, dateMillis, paymentMethod ->
+                        val nowSaved = System.currentTimeMillis()
                         val txId = existingId ?: UUID.randomUUID().toString()
                         val resolvedTitle = titleOverride?.trim()?.takeIf { it.isNotEmpty() } ?: category.displayName
                         val tx = Transaction(
@@ -296,7 +285,7 @@ class QuickAddActivity : ComponentActivity() {
                             cardLast4 = cardLast4Extra,
                         )
                         settings.setLastUsedCategoryId(category.id)
-                        settings.setLastQuickTransactionId(tx.id)
+                        settings.setLastQuickTransactionId(tx.id, nowSaved)
 
                         var learnedKey: String? = null
                         if (!cardRuleKeyExtra.isNullOrBlank() &&
@@ -374,13 +363,13 @@ private fun IslandPromptHost(
     currency: String,
     catalog: CategoryCatalog,
     defaultCategoryId: String,
+    defaultPaymentMethod: PaymentMethod,
     lastUsedCategoryId: String?,
     favouriteCategoryIds: List<String>,
-    quickAmounts: List<Double>,
     learnedRules: Map<String, String>,
     transactions: List<Transaction>,
-    budgets: Map<String, Double>,
     lastQuickTx: Transaction?,
+    lastQuickSavedAtMillis: Long,
     directEditTx: Transaction?,
     initialCategoryExtra: String?,
     prefillAmount: Double?,
@@ -410,7 +399,6 @@ private fun IslandPromptHost(
     ) -> Unit,
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val visibleCategories = remember(catalog) { catalog.visibleCategories }
     val orderedCategories = remember(visibleCategories, favouriteCategoryIds) {
         val favSet = favouriteCategoryIds.toSet()
@@ -439,10 +427,16 @@ private fun IslandPromptHost(
     }
     var selectedCategoryId by rememberSaveable(launchKey) { mutableStateOf(initialCategoryId) }
     var paymentMethodKey by rememberSaveable(launchKey) {
-        mutableStateOf(prefillPaymentMethodKey ?: PaymentMethod.UNSPECIFIED.key)
+        mutableStateOf(
+            when {
+                !prefillPaymentMethodKey.isNullOrBlank() -> prefillPaymentMethodKey
+                needsPaymentMethod -> PaymentMethod.UNSPECIFIED.key
+                else -> defaultPaymentMethod.key
+            }
+        )
     }
     var cardPickedExplicitly by rememberSaveable(launchKey) {
-        mutableStateOf(!prefillPaymentMethodKey.isNullOrBlank() && prefillPaymentMethodKey != PaymentMethod.UNSPECIFIED.key)
+        mutableStateOf(!needsPaymentMethod || (!prefillPaymentMethodKey.isNullOrBlank() && prefillPaymentMethodKey != PaymentMethod.UNSPECIFIED.key))
     }
     var editingAmountInline by rememberSaveable(launchKey) { mutableStateOf(prefillAmount == null) }
     var editingTitleInline by rememberSaveable(launchKey) { mutableStateOf(prefillAmount == null) }
@@ -457,8 +451,26 @@ private fun IslandPromptHost(
     var pendingEpochDay by remember { mutableLongStateOf(customEpochDay) }
     var showDatePicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
-    var showScanMenu by remember { mutableStateOf(false) }
-    var pendingPhotoUri by remember { mutableStateOf<Uri?>(null) }
+
+    // Edit & Undo bar is only shown within 1 minute of saving via Quick Add.
+    var withinOneMinuteWindow by remember(lastQuickSavedAtMillis, launchKey) {
+        val elapsed = System.currentTimeMillis() - lastQuickSavedAtMillis
+        mutableStateOf(lastQuickSavedAtMillis > 0L && elapsed in 0L..LAST_ENTRY_VISIBLE_WINDOW_MS)
+    }
+    LaunchedEffect(lastQuickSavedAtMillis, launchKey) {
+        if (lastQuickSavedAtMillis <= 0L) {
+            withinOneMinuteWindow = false
+            return@LaunchedEffect
+        }
+        val remaining = LAST_ENTRY_VISIBLE_WINDOW_MS - (System.currentTimeMillis() - lastQuickSavedAtMillis)
+        if (remaining <= 0L) {
+            withinOneMinuteWindow = false
+        } else {
+            withinOneMinuteWindow = true
+            delay(remaining)
+            withinOneMinuteWindow = false
+        }
+    }
 
     fun loadForEdit(tx: Transaction) {
         editingId = tx.id
@@ -467,7 +479,7 @@ private fun IslandPromptHost(
         amountText = Money.editable(tx.amount)
         selectedCategoryId = tx.categoryId
         paymentMethodKey = tx.paymentMethod.key
-        cardPickedExplicitly = tx.paymentMethod != PaymentMethod.UNSPECIFIED
+        cardPickedExplicitly = true
         categoryManuallySelected = true
         val zdt = Instant.ofEpochMilli(tx.dateMillis).atZone(ZoneId.systemDefault())
         customEpochDay = zdt.toLocalDate().toEpochDay()
@@ -489,60 +501,6 @@ private fun IslandPromptHost(
             delay(2_300L)
             onCompleteAndClose()
         }
-    }
-
-    val voiceLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        if (result.resultCode == Activity.RESULT_OK) {
-            val spoken = result.data
-                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
-                ?.firstOrNull()
-                .orEmpty()
-            val parsed = TransactionTextParser.parseVoiceOrSharedText(spoken, learnedRules, catalog)
-            if (parsed != null) {
-                amountText = Money.editable(parsed.amount)
-                typeKey = parsed.type.key
-                itemText = parsed.title
-                parsed.categoryId?.let {
-                    selectedCategoryId = it
-                    categoryManuallySelected = false
-                }
-                error = null
-            } else {
-                Toast.makeText(context, "Could not detect an amount from \"$spoken\"", Toast.LENGTH_SHORT).show()
-            }
-        }
-    }
-
-    fun handleReceiptUri(uri: Uri) {
-        scope.launch {
-            val parsed = ReceiptScanner.scanReceipt(context, uri, learnedRules, catalog)
-            if (parsed != null) {
-                amountText = Money.editable(parsed.amount)
-                typeKey = parsed.type.key
-                itemText = parsed.title
-                parsed.categoryId?.let {
-                    selectedCategoryId = it
-                    categoryManuallySelected = false
-                }
-                error = null
-                Toast.makeText(context, "Scanned ${parsed.title}", Toast.LENGTH_SHORT).show()
-            } else {
-                Toast.makeText(context, "Could not find a receipt total.", Toast.LENGTH_SHORT).show()
-            }
-        }
-    }
-
-    val galleryLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.GetContent()
-    ) { uri -> uri?.let { handleReceiptUri(it) } }
-
-    val cameraLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.TakePicture()
-    ) { success ->
-        val uri = pendingPhotoUri
-        if (success && uri != null) handleReceiptUri(uri)
     }
 
     val type = TransactionType.fromKey(typeKey)
@@ -592,12 +550,12 @@ private fun IslandPromptHost(
     val darkTextColors = OutlinedTextFieldDefaults.colors(
         focusedTextColor = IslandInk,
         unfocusedTextColor = IslandInk,
-        focusedBorderColor = IslandLime,
+        focusedBorderColor = IslandActionBlue,
         unfocusedBorderColor = IslandBorder,
-        focusedLabelColor = IslandLime,
+        focusedLabelColor = IslandActionBlue,
         unfocusedLabelColor = IslandMuted,
-        cursorColor = IslandLime,
-        focusedPrefixColor = IslandLime,
+        cursorColor = IslandActionBlue,
+        focusedPrefixColor = IslandActionBlue,
         unfocusedPrefixColor = IslandMuted,
         focusedContainerColor = IslandSurface,
         unfocusedContainerColor = IslandSurface,
@@ -659,7 +617,7 @@ private fun IslandPromptHost(
                                 .padding(horizontal = 18.dp, vertical = 16.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            // ---- Header bar: [App Icon] IN N OUT · from SMS    [ • Debit Card ] ----
+                            // ---- Header bar ----
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -676,7 +634,7 @@ private fun IslandPromptHost(
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Text(
-                                            text = "₹",
+                                            text = "N",
                                             color = Color.White,
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Black,
@@ -686,9 +644,9 @@ private fun IslandPromptHost(
                                         text = buildString {
                                             append("IN N OUT")
                                             when {
-                                                editingId != null -> append(" · edit entry")
+                                                editingId != null -> append(" · edit")
                                                 !sourceLabel.isNullOrBlank() -> append(" · from $sourceLabel")
-                                                else -> append(" · quick add")
+                                                else -> append(" · quick expense")
                                             }
                                         },
                                         style = MaterialTheme.typography.labelLarge,
@@ -700,9 +658,9 @@ private fun IslandPromptHost(
 
                                 val (badgeColor, badgeBg, badgeText) = when {
                                     type == TransactionType.INCOME -> Triple(
-                                        Color(0xFF3DDC84),
+                                        IslandConfirmGreen,
                                         Color(0xFF102A1B),
-                                        "Credit",
+                                        "Income",
                                     )
                                     paymentMethod == PaymentMethod.CREDIT_CARD -> Triple(
                                         IslandCreditSky,
@@ -722,20 +680,13 @@ private fun IslandPromptHost(
                                     else -> Triple(
                                         IslandDebitCoral,
                                         Color(0xFF2B1417),
-                                        "Debit",
+                                        "Expense",
                                     )
                                 }
 
                                 Surface(
                                     shape = RoundedCornerShape(50),
                                     color = badgeBg,
-                                    modifier = Modifier.clickable {
-                                        typeKey = if (type == TransactionType.EXPENSE) {
-                                            TransactionType.INCOME.key
-                                        } else {
-                                            TransactionType.EXPENSE.key
-                                        }
-                                    },
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -757,8 +708,8 @@ private fun IslandPromptHost(
                                 }
                             }
 
-                            // ---- Previous quick entry Undo / Edit pill ----
-                            if (editingId == null && !isSmsPrompt && lastQuickTx != null) {
+                            // ---- Recent quick entry bar (visible ONLY within 1 minute of saving) ----
+                            if (editingId == null && !isSmsPrompt && lastQuickTx != null && withinOneMinuteWindow) {
                                 val lastCat = catalog.category(lastQuickTx.categoryId)
                                 Surface(
                                     shape = RoundedCornerShape(14.dp),
@@ -797,43 +748,7 @@ private fun IslandPromptHost(
                                 }
                             }
 
-                            // ---- Expense / Income pill switcher (shown in manual/edit mode) ----
-                            if (!isSmsPrompt || editingTitleInline) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .background(IslandSurface, RoundedCornerShape(14.dp))
-                                        .padding(4.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    TransactionType.entries.forEach { option ->
-                                        val selected = option == type
-                                        Box(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .background(
-                                                    if (selected) {
-                                                        if (option == TransactionType.EXPENSE) Color(0xFF28181A)
-                                                        else Color(0xFF142C1F)
-                                                    } else Color.Transparent
-                                                )
-                                                .clickable { typeKey = option.key }
-                                                .padding(vertical = 8.dp),
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            Text(
-                                                text = option.displayName,
-                                                style = MaterialTheme.typography.labelLarge,
-                                                color = if (selected) IslandInk else IslandMuted,
-                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
-                            // ---- Item / Merchant + Huge Hero Amount ----
+                            // ---- Item / Merchant + Amount ----
                             if (editingTitleInline) {
                                 OutlinedTextField(
                                     value = itemText,
@@ -846,15 +761,12 @@ private fun IslandPromptHost(
                                         }
                                     },
                                     label = {
-                                        Text(
-                                            if (type == TransactionType.EXPENSE) "Item / merchant"
-                                            else "Source / note"
-                                        )
+                                        Text(if (type == TransactionType.EXPENSE) "Item / merchant" else "Source / note")
                                     },
                                     placeholder = {
                                         Text(
-                                            if (type == TransactionType.EXPENSE) "e.g. Blue Bottle Coffee, Swiggy"
-                                            else "e.g. Salary, Freelance, Refund",
+                                            if (type == TransactionType.EXPENSE) "e.g. Coffee, Swiggy, Groceries"
+                                            else "e.g. Refund, Salary",
                                             color = IslandMuted,
                                         )
                                     },
@@ -901,102 +813,38 @@ private fun IslandPromptHost(
                                         ),
                                 )
                             } else {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    OutlinedTextField(
-                                        value = amountText,
-                                        onValueChange = { input ->
-                                            if (input.all { it.isDigit() || it == '.' || it == ',' } &&
-                                                input.count { it == '.' || it == ',' } <= 1
-                                            ) {
-                                                amountText = input
-                                                error = null
-                                            }
-                                        },
-                                        label = { Text("Amount") },
-                                        placeholder = { Text("0.00", color = IslandMuted) },
-                                        prefix = { Text(currencySymbol) },
-                                        singleLine = true,
-                                        textStyle = TextStyle(
-                                            fontFamily = FontFamily.Monospace,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 22.sp,
-                                            fontFeatureSettings = "tnum",
-                                        ),
-                                        colors = darkTextColors,
-                                        shape = RoundedCornerShape(16.dp),
-                                        isError = error != null && (Money.parse(amountText) ?: 0.0) <= 0.0,
-                                        keyboardOptions = KeyboardOptions(
-                                            keyboardType = KeyboardType.Decimal,
-                                            imeAction = ImeAction.Done,
-                                        ),
-                                        keyboardActions = KeyboardActions(onDone = { submit() }),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .focusRequester(focusRequester),
-                                    )
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = IslandSurface,
-                                        border = BorderStroke(1.dp, IslandBorder),
-                                    ) {
-                                        IconButton(
-                                            onClick = {
-                                                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                                                    putExtra(
-                                                        RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-                                                        RecognizerIntent.LANGUAGE_MODEL_FREE_FORM,
-                                                    )
-                                                    putExtra(RecognizerIntent.EXTRA_PROMPT, "e.g. Spent 250 on Swiggy")
-                                                }
-                                                runCatching { voiceLauncher.launch(intent) }.onFailure {
-                                                    Toast.makeText(context, "Voice input unavailable.", Toast.LENGTH_SHORT).show()
-                                                }
-                                            },
+                                OutlinedTextField(
+                                    value = amountText,
+                                    onValueChange = { input ->
+                                        if (input.all { it.isDigit() || it == '.' || it == ',' } &&
+                                            input.count { it == '.' || it == ',' } <= 1
                                         ) {
-                                            Icon(Icons.Filled.Mic, contentDescription = "Voice entry", tint = IslandInk)
+                                            amountText = input
+                                            error = null
                                         }
-                                    }
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = IslandSurface,
-                                        border = BorderStroke(1.dp, IslandBorder),
-                                    ) {
-                                        IconButton(onClick = { showScanMenu = true }) {
-                                            Icon(Icons.Filled.CameraAlt, contentDescription = "Scan receipt", tint = IslandInk)
-                                        }
-                                    }
-                                }
-
-                                // Quick-amount chips
-                                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    items(quickAmounts) { quick ->
-                                        val label = Money.editable(quick)
-                                        val isChosen = amountText == label
-                                        Surface(
-                                            shape = RoundedCornerShape(50),
-                                            color = if (isChosen) Color(0xFF1F2A22) else IslandSurface,
-                                            border = BorderStroke(
-                                                1.dp,
-                                                if (isChosen) IslandLime else IslandBorder,
-                                            ),
-                                            modifier = Modifier.clickable {
-                                                amountText = label
-                                                error = null
-                                            },
-                                        ) {
-                                            Text(
-                                                text = "$currencySymbol$label",
-                                                style = MaterialTheme.typography.labelMedium,
-                                                color = if (isChosen) IslandLime else IslandInk,
-                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                            )
-                                        }
-                                    }
-                                }
+                                    },
+                                    label = { Text("Amount") },
+                                    placeholder = { Text("0.00", color = IslandMuted) },
+                                    prefix = { Text(currencySymbol) },
+                                    singleLine = true,
+                                    textStyle = TextStyle(
+                                        fontFamily = FontFamily.Monospace,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 24.sp,
+                                        fontFeatureSettings = "tnum",
+                                    ),
+                                    colors = darkTextColors,
+                                    shape = RoundedCornerShape(16.dp),
+                                    isError = error != null && (Money.parse(amountText) ?: 0.0) <= 0.0,
+                                    keyboardOptions = KeyboardOptions(
+                                        keyboardType = KeyboardType.Decimal,
+                                        imeAction = ImeAction.Done,
+                                    ),
+                                    keyboardActions = KeyboardActions(onDone = { submit() }),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .focusRequester(focusRequester),
+                                )
                             }
 
                             // ---- Category Pill + Date/Time Pill ----
@@ -1096,10 +944,10 @@ private fun IslandPromptHost(
                                         val isFav = category.id in favSet
                                         Surface(
                                             shape = RoundedCornerShape(50),
-                                            color = if (selected) Color(0xFF1D2B22) else IslandSurface,
+                                            color = if (selected) Color(0xFF162540) else IslandSurface,
                                             border = BorderStroke(
                                                 1.dp,
-                                                if (selected) IslandLime else IslandBorder,
+                                                if (selected) IslandActionBlue else IslandBorder,
                                             ),
                                             modifier = Modifier
                                                 .clip(RoundedCornerShape(50))
@@ -1126,14 +974,14 @@ private fun IslandPromptHost(
                                                     Icon(
                                                         Icons.Filled.Star,
                                                         contentDescription = "Favourite",
-                                                        tint = IslandLime,
+                                                        tint = IslandCreditSky,
                                                         modifier = Modifier.size(12.dp),
                                                     )
                                                 }
                                                 Text(
                                                     text = category.displayName,
                                                     style = MaterialTheme.typography.labelMedium,
-                                                    color = if (selected) IslandLime else IslandInk,
+                                                    color = if (selected) IslandInk else IslandMuted,
                                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                                                 )
                                             }
@@ -1142,7 +990,7 @@ private fun IslandPromptHost(
                                 }
                             }
 
-                            // ---- Debit Card / Credit Card selector (shown for Expenses) ----
+                            // ---- Debit Card / Credit Card / Other selector ----
                             if (type == TransactionType.EXPENSE) {
                                 Surface(
                                     shape = RoundedCornerShape(16.dp),
@@ -1162,7 +1010,7 @@ private fun IslandPromptHost(
                                                     "Which card is ••$cardLast4? IN N OUT will remember next time"
                                                 needsPaymentMethod ->
                                                     "Which card was used? IN N OUT will learn from this"
-                                                else -> "Payment source"
+                                                else -> "Payment source (tap to switch)"
                                             },
                                             style = MaterialTheme.typography.labelMedium,
                                             color = if (needsPaymentMethod && !cardPickedExplicitly) IslandAmber else IslandMuted,
@@ -1206,7 +1054,7 @@ private fun IslandPromptHost(
                                 }
                             }
 
-                            // ---- Quoted SMS message card (matching Image 1 & 2) ----
+                            // ---- Quoted SMS message card ----
                             if (!smsBody.isNullOrBlank()) {
                                 Surface(
                                     shape = RoundedCornerShape(16.dp),
@@ -1226,7 +1074,7 @@ private fun IslandPromptHost(
                                             Box(
                                                 modifier = Modifier
                                                     .size(9.dp)
-                                                    .background(Color(0xFF3DDC84), RoundedCornerShape(3.dp)),
+                                                    .background(IslandCreditSky, RoundedCornerShape(3.dp)),
                                             )
                                             Text(
                                                 text = "Message from ${smsSender ?: sourceLabel ?: "SMS"}",
@@ -1295,7 +1143,7 @@ private fun IslandPromptHost(
                                 )
                             }
 
-                            // ---- Bottom Pill Action Row: [ Ignore ] [ ✓ Add expense ] ----
+                            // ---- Bottom Action Row ----
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -1353,42 +1201,6 @@ private fun IslandPromptHost(
                 }
             }
         }
-    }
-
-    if (showScanMenu) {
-        AlertDialog(
-            onDismissRequest = { showScanMenu = false },
-            title = { Text("Scan receipt") },
-            text = { Text("Capture a receipt photo or pick one from your gallery to extract the total.") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showScanMenu = false
-                        val dir = File(context.cacheDir, "scans").apply { mkdirs() }
-                        val file = File(dir, "receipt_${System.currentTimeMillis()}.jpg")
-                        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-                        pendingPhotoUri = uri
-                        runCatching { cameraLauncher.launch(uri) }.onFailure {
-                            Toast.makeText(context, "Camera unavailable.", Toast.LENGTH_SHORT).show()
-                        }
-                    },
-                ) {
-                    Icon(Icons.Filled.CameraAlt, contentDescription = null, modifier = Modifier.padding(end = 6.dp))
-                    Text("Camera")
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        showScanMenu = false
-                        galleryLauncher.launch("image/*")
-                    },
-                ) {
-                    Icon(Icons.Filled.PhotoLibrary, contentDescription = null, modifier = Modifier.padding(end = 6.dp))
-                    Text("Gallery")
-                }
-            },
-        )
     }
 
     if (showDatePicker) {
@@ -1519,13 +1331,13 @@ private fun ConfirmedIslandPill(
             Box(
                 modifier = Modifier
                     .size(34.dp)
-                    .background(IslandLime, CircleShape),
+                    .background(IslandConfirmGreen, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     Icons.Filled.Check,
                     contentDescription = null,
-                    tint = Color(0xFF0F2E22),
+                    tint = Color(0xFF07140D),
                     modifier = Modifier.size(18.dp),
                 )
             }
@@ -1559,7 +1371,7 @@ private fun ConfirmedIslandPill(
                             .fillMaxWidth()
                             .height(4.dp)
                             .clip(RoundedCornerShape(4.dp)),
-                        color = Color(0xFF3DDC84),
+                        color = IslandActionBlue,
                         trackColor = Color(0xFF23282E),
                     )
                 }

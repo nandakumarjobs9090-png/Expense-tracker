@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.innout.app.backup.BackupScheduler
+import com.innout.app.capture.SmsInboxScanner
 import com.innout.app.data.AnalyticsCalculator
 import com.innout.app.data.AnalyticsState
 import com.innout.app.data.AppTheme
@@ -22,6 +23,8 @@ import com.innout.app.data.TransactionFilters
 import com.innout.app.reports.PdfReportBuilder
 import com.innout.app.reports.ReportGenerator
 import com.innout.app.shake.ShakeSensitivity
+import com.innout.app.update.AppUpdater
+import com.innout.app.update.InstallUpdateState
 import com.innout.app.update.UpdateChecker
 import com.innout.app.update.UpdateInfo
 import com.innout.app.util.Money
@@ -77,6 +80,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val autoCaptureSmsEnabled: StateFlow<Boolean> = settings.autoCaptureSmsEnabled
     val showCardBreakdownOnHome: StateFlow<Boolean> = settings.showCardBreakdownOnHome
     val promptUnknownCardFromSms: StateFlow<Boolean> = settings.promptUnknownCardFromSms
+    val defaultPaymentMethod: StateFlow<PaymentMethod> = settings.defaultPaymentMethod
+    val updateSourceUrl: StateFlow<String> = settings.updateSourceUrl
 
     val catalog: StateFlow<CategoryCatalog> = settings.catalog
     val currency: StateFlow<String> = settings.currency
@@ -95,6 +100,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _updateInfo = MutableStateFlow<UpdateInfo?>(null)
     val updateInfo: StateFlow<UpdateInfo?> = _updateInfo.asStateFlow()
+
+    private val _updateInstallState = MutableStateFlow<InstallUpdateState>(InstallUpdateState.Idle)
+    val updateInstallState: StateFlow<InstallUpdateState> = _updateInstallState.asStateFlow()
 
     init {
         checkForUpdates(manual = false)
@@ -241,6 +249,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
     fun setTheme(theme: AppTheme) = settings.setTheme(theme)
     fun setDefaultCategory(id: String) = settings.setDefaultCategoryId(id)
+    fun setDefaultPaymentMethod(method: PaymentMethod) = settings.setDefaultPaymentMethod(method)
+    fun setUpdateSourceUrl(source: String) = settings.setUpdateSourceUrl(source)
     fun setShakeEnabled(enabled: Boolean) = settings.setShakeEnabled(enabled)
     fun setShakeSensitivity(sensitivity: ShakeSensitivity) = settings.setShakeSensitivity(sensitivity)
     fun setBiometricLockEnabled(enabled: Boolean) = settings.setBiometricLockEnabled(enabled)
@@ -300,9 +310,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val now = System.currentTimeMillis()
         if (!manual && now - settings.lastUpdateCheckMillis.value < 12 * 3_600_000L) return
         viewModelScope.launch {
-            val info = UpdateChecker.checkForUpdate()
+            val info = UpdateChecker.checkForUpdate(source = settings.updateSourceUrl.value)
             settings.setLastUpdateCheckMillis(System.currentTimeMillis())
             if (info != null && (manual || info.identifier != settings.dismissedUpdateId.value)) {
+                _updateInstallState.value = InstallUpdateState.Idle
                 _updateInfo.value = info
             } else if (manual) {
                 _messages.emit(UiMessage("You're up to date."))
@@ -310,9 +321,55 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun installAvailableUpdate(context: Context, info: UpdateInfo) {
+        val apk = info.apkUrl
+        if (apk.isNullOrBlank()) {
+            suppressLockOnce = true
+            runCatching {
+                context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(info.url)))
+            }
+            dismissUpdate()
+            return
+        }
+        viewModelScope.launch {
+            _updateInstallState.value = InstallUpdateState.Downloading(null)
+            val resultState = AppUpdater.downloadAndInstall(context, apk) { progress ->
+                _updateInstallState.value = InstallUpdateState.Downloading(progress)
+            }
+            _updateInstallState.value = resultState
+            if (resultState is InstallUpdateState.InstallerLaunched) {
+                suppressLockOnce = true
+                _updateInfo.value = null
+            }
+        }
+    }
+
+    fun resetUpdateInstallState() {
+        _updateInstallState.value = InstallUpdateState.Idle
+    }
+
     fun dismissUpdate() {
         _updateInfo.value?.let { settings.setDismissedUpdateId(it.identifier) }
         _updateInfo.value = null
+        _updateInstallState.value = InstallUpdateState.Idle
+    }
+
+    fun scanRecentSmsInbox(context: Context) {
+        viewModelScope.launch {
+            val res = runCatching { SmsInboxScanner.scanRecent(context, repository) }.getOrNull()
+            if (res == null) {
+                _messages.emit(UiMessage("Couldn't read SMS inbox."))
+            } else if (res.importedCount == 0 && res.queuedForReviewCount == 0) {
+                _messages.emit(UiMessage("No new bank/card transactions found in recent SMS."))
+            } else {
+                val msg = buildString {
+                    if (res.importedCount > 0) append("Imported ${res.importedCount} SMS transaction${if (res.importedCount == 1) "" else "s"}")
+                    if (res.importedCount > 0 && res.queuedForReviewCount > 0) append(" · ")
+                    if (res.queuedForReviewCount > 0) append("${res.queuedForReviewCount} queued for card review")
+                }
+                _messages.emit(UiMessage(msg))
+            }
+        }
     }
 
     // ---- reports ----

@@ -16,11 +16,12 @@ data class UpdateInfo(
     val title: String,
     val message: String,
     val url: String,
+    val apkUrl: String? = null,
 )
 
 /**
- * Checks GitHub Releases first, then falls back to comparing the latest commit on `main` against
- * [BuildConfig.GIT_COMMIT_SHA] so every push to git can surface an in-app update reminder.
+ * Checks for updates from either a GitHub `owner/repo` (Releases first, then latest commit on `main`)
+ * or a custom JSON manifest / direct `.apk` URL.
  */
 object UpdateChecker {
 
@@ -29,8 +30,17 @@ object UpdateChecker {
     suspend fun checkForUpdate(
         currentVersionName: String = BuildConfig.VERSION_NAME,
         currentGitSha: String = BuildConfig.GIT_COMMIT_SHA,
-        repo: String = BuildConfig.GITHUB_REPO,
+        source: String = BuildConfig.GITHUB_REPO,
     ): UpdateInfo? = withContext(Dispatchers.IO) {
+        val cleanedSource = source.trim().ifEmpty { BuildConfig.GITHUB_REPO }
+
+        if (cleanedSource.startsWith("http://", ignoreCase = true) ||
+            cleanedSource.startsWith("https://", ignoreCase = true)
+        ) {
+            return@withContext checkCustomUrlSource(cleanedSource, currentVersionName)
+        }
+
+        val repo = normalizeGitHubRepo(cleanedSource)
         val releaseJson = fetchJson("https://api.github.com/repos/$repo/releases/latest")
         if (releaseJson != null) {
             parseReleaseUpdate(releaseJson, currentVersionName, repo)?.let { return@withContext it }
@@ -40,6 +50,57 @@ object UpdateChecker {
             parseCommitUpdate(commitJson, currentGitSha, repo)?.let { return@withContext it }
         }
         null
+    }
+
+    private fun normalizeGitHubRepo(raw: String): String =
+        raw.removePrefix("https://github.com/")
+            .removePrefix("http://github.com/")
+            .trim('/')
+            .ifEmpty { BuildConfig.GITHUB_REPO }
+
+    private fun checkCustomUrlSource(url: String, currentVersionName: String): UpdateInfo? {
+        val basePath = url.substringBefore('?')
+        if (basePath.endsWith(".apk", ignoreCase = true)) {
+            return UpdateInfo(
+                identifier = "custom:$url",
+                title = "Update ready from custom source",
+                message = "Tap Install update to download and install the APK from your configured source.",
+                url = url,
+                apkUrl = url,
+            )
+        }
+
+        val root = fetchJson(url) ?: return null
+        val version = (root["tag_name"] ?: root["version"] ?: root["versionName"])
+            ?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+        if (version.isNotEmpty() && !isNewerVersion(remoteTag = version, currentVersion = currentVersionName)) {
+            return null
+        }
+
+        val assets = root["assets"] as? JsonArray
+        val assetApk = assets?.firstNotNullOfOrNull { element ->
+            val obj = element as? JsonObject ?: return@firstNotNullOfOrNull null
+            val name = obj["name"]?.jsonPrimitive?.contentOrNull.orEmpty()
+            if (name.endsWith(".apk", ignoreCase = true)) {
+                obj["browser_download_url"]?.jsonPrimitive?.contentOrNull
+            } else null
+        }
+        val apkUrl = assetApk
+            ?: (root["apk_url"] ?: root["apkUrl"] ?: root["download_url"] ?: root["url"])
+                ?.jsonPrimitive?.contentOrNull?.trim()
+            ?: return null
+        val notes = (root["notes"] ?: root["body"] ?: root["message"])
+            ?.jsonPrimitive?.contentOrNull?.trim()
+            ?.takeIf { it.isNotEmpty() }
+            ?: "A newer APK is available from your custom update source."
+
+        return UpdateInfo(
+            identifier = "custom:${version.ifEmpty { apkUrl }}",
+            title = if (version.isNotEmpty()) "Update available ($version)" else "Update available",
+            message = notes,
+            url = apkUrl,
+            apkUrl = apkUrl,
+        )
     }
 
     internal fun parseReleaseUpdate(
@@ -66,8 +127,9 @@ object UpdateChecker {
         return UpdateInfo(
             identifier = "release:$tag",
             title = "Update available ($releaseName)",
-            message = "A newer release of IN N OUT is available on GitHub.",
+            message = "A newer release of IN N OUT is ready to install.",
             url = apkUrl ?: htmlUrl,
+            apkUrl = apkUrl,
         )
     }
 
@@ -91,6 +153,7 @@ object UpdateChecker {
             title = "New update in Git ($shortSha)",
             message = if (commitMessage.isNotEmpty()) commitMessage else "A new build is available on GitHub.",
             url = "https://github.com/$repo/actions",
+            apkUrl = null,
         )
     }
 

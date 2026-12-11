@@ -63,5 +63,26 @@ class UpdateCheckerTest {
         assertNotNull(newer)
         assertEquals("commit:abcdef1", newer?.identifier)
         assertEquals("Add reports", newer?.message)
+        assertNull(newer?.apkUrl)
+    }
+
+    @Test
+    fun parseReleaseSetsDirectApkUrl() {
+        val raw = """
+            {
+              "tag_name": "v1.0.25",
+              "name": "IN N OUT 1.0.25",
+              "assets": [
+                {
+                  "name": "IN-N-OUT.apk",
+                  "browser_download_url": "https://example.com/IN-N-OUT.apk"
+                }
+              ]
+            }
+        """.trimIndent()
+        val obj = Json.parseToJsonElement(raw) as JsonObject
+        val info = UpdateChecker.parseReleaseUpdate(obj, "1.0.23", "user/repo")
+        assertNotNull(info)
+        assertEquals("https://example.com/IN-N-OUT.apk", info?.apkUrl)
     }
 }

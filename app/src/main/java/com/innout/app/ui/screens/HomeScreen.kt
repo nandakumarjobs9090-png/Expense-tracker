@@ -145,12 +145,12 @@ fun HomeScreen(
                 actions = {
                     Button(
                         onClick = onAdd,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(50),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = colors.heroAccent,
-                            contentColor = Color(0xFF0F2E22),
+                            contentColor = Color.White,
                         ),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
                         modifier = Modifier
                             .padding(end = 12.dp)
                             .height(36.dp),
@@ -390,7 +390,7 @@ fun HomeScreen(
                     if (analytics.budget > 0) {
                         val progress = (analytics.totalSpent / analytics.budget).coerceAtMost(1.0).toFloat()
                         val progressColor = when {
-                            progress < 0.75f -> Color(0xFF3DDC84)
+                            progress < 0.75f -> colors.heroAccent
                             progress < 0.9f -> Color(0xFFF59E0B)
                             else -> Color(0xFFFF6B5E)
                         }
@@ -728,7 +728,7 @@ private fun SavingsGoalDialog(
                                 targetAmount = target,
                                 savedAmount = saved,
                                 targetDate = if (hasTargetDate) LocalDate.ofEpochDay(targetEpochDay) else null,
-                                colorHex = initial?.colorHex ?: "#34C759",
+                                colorHex = initial?.colorHex ?: "#3474FF",
                                 iconKey = initial?.iconKey ?: "bank",
                             )
                         )

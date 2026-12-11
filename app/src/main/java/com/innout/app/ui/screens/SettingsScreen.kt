@@ -109,11 +109,12 @@ fun SettingsScreen(
     val dailyReminderMinute by vm.dailyReminderMinute.collectAsStateWithLifecycle()
     val learnedRules by vm.learnedCategoryRules.collectAsStateWithLifecycle()
     val learnedPaymentRules by vm.learnedPaymentMethodRules.collectAsStateWithLifecycle()
-    val quickAmounts by vm.quickAmounts.collectAsStateWithLifecycle()
     val autoCaptureNotifications by vm.autoCaptureNotificationsEnabled.collectAsStateWithLifecycle()
     val autoCaptureSms by vm.autoCaptureSmsEnabled.collectAsStateWithLifecycle()
     val showCardBreakdownOnHome by vm.showCardBreakdownOnHome.collectAsStateWithLifecycle()
     val promptUnknownCardFromSms by vm.promptUnknownCardFromSms.collectAsStateWithLifecycle()
+    val defaultPaymentMethod by vm.defaultPaymentMethod.collectAsStateWithLifecycle()
+    val updateSourceUrl by vm.updateSourceUrl.collectAsStateWithLifecycle()
     var confirmReset by rememberSaveable { mutableStateOf(false) }
     var showMissingPermissions by rememberSaveable { mutableStateOf(false) }
     var permissionRefreshTick by remember { mutableIntStateOf(0) }
@@ -124,7 +125,7 @@ fun SettingsScreen(
     var smsPermissionNote by remember { mutableStateOf<String?>(null) }
     var showLearnedRulesDialog by remember { mutableStateOf(false) }
     var showLearnedCardRulesDialog by remember { mutableStateOf(false) }
-    var showQuickAmountsDialog by remember { mutableStateOf(false) }
+    var showUpdateSourceDialog by remember { mutableStateOf(false) }
 
     val smsPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -134,6 +135,17 @@ fun SettingsScreen(
             vm.setAutoCaptureSmsEnabled(true)
         } else {
             smsPermissionNote = "SMS permission is required to read bank/UPI transaction alerts."
+        }
+    }
+
+    val readSmsPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            smsPermissionNote = null
+            vm.scanRecentSmsInbox(context)
+        } else {
+            smsPermissionNote = "Read SMS permission is needed to scan your past messages."
         }
     }
 
@@ -291,97 +303,6 @@ fun SettingsScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            SectionCard(title = "Automatic Backup") {
-                val folderName = remember(autoBackupTreeUri) {
-                    autoBackupTreeUri?.let { raw ->
-                        runCatching { DocumentFile.fromTreeUri(context, Uri.parse(raw))?.name }.getOrNull()
-                    }
-                }
-                Text(
-                    text = if (autoBackupTreeUri != null) {
-                        "External folder: ${folderName ?: "Selected folder"} (survives uninstall)"
-                    } else {
-                        "Location: App backups folder on this device. For uninstall/cloud safety, choose a custom subfolder or use Save snapshot to Drive / Files."
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                backupError?.let { err ->
-                    Text(
-                        text = err,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-                if (lastAutoBackupMillis > 0L) {
-                    val formattedTime = remember(lastAutoBackupMillis) {
-                        Instant.ofEpochMilli(lastAutoBackupMillis)
-                            .atZone(ZoneId.systemDefault())
-                            .format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT))
-                    }
-                    Text(
-                        text = "Last backup: $formattedTime · ${lastAutoBackupStatus.orEmpty()}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    OutlinedButton(
-                        onClick = {
-                            backupError = null
-                            vm.suppressLockOnce = true
-                            runCatching { backupFolderLauncher.launch(null) }
-                                .onFailure {
-                                    vm.suppressLockOnce = false
-                                    backupError = "No folder picker available on this device. Automatic backups will still save to the app backups folder."
-                                }
-                        },
-                        modifier = Modifier.weight(1f),
-                    ) { Text(if (autoBackupTreeUri == null) "Choose folder" else "Change folder") }
-                    OutlinedButton(
-                        onClick = { vm.runAutoBackupNow() },
-                        modifier = Modifier.weight(1f),
-                    ) { Text("Back up now") }
-                }
-                if (autoBackupTreeUri != null) {
-                    TextButton(
-                        onClick = {
-                            backupError = null
-                            vm.clearAutoBackupFolder()
-                        },
-                    ) { Text("Reset to default app folder") }
-                }
-                Text(
-                    "Schedule",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    AutoBackupSchedule.entries.forEachIndexed { index, option ->
-                        SegmentedButton(
-                            selected = option == autoBackupSchedule,
-                            onClick = { vm.setAutoBackupSchedule(option) },
-                            shape = SegmentedButtonDefaults.itemShape(index, AutoBackupSchedule.entries.size),
-                        ) { Text(option.displayName) }
-                    }
-                }
-                OutlinedButton(
-                    onClick = {
-                        backupError = null
-                        vm.suppressLockOnce = true
-                        runCatching { exportLauncher.launch("IN-N-OUT-Backup.json") }
-                            .onFailure {
-                                vm.suppressLockOnce = false
-                                backupError = "Could not open file saver on this device."
-                            }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text("Save snapshot to Drive / Files") }
-            }
-
             SectionCard(title = "Security") {
                 val canAuth = remember { BiometricLock.canAuthenticate(context) }
                 Row(
@@ -683,16 +604,26 @@ fun SettingsScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { showQuickAmountsDialog = true },
+                        .clickable {
+                            val hasReadSms = ContextCompat.checkSelfPermission(
+                                context,
+                                Manifest.permission.READ_SMS,
+                            ) == PackageManager.PERMISSION_GRANTED
+                            if (hasReadSms) {
+                                smsPermissionNote = null
+                                vm.scanRecentSmsInbox(context)
+                            } else {
+                                vm.suppressLockOnce = true
+                                readSmsPermissionLauncher.launch(Manifest.permission.READ_SMS)
+                            }
+                        },
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Quick-amount chips", style = MaterialTheme.typography.bodyLarge)
+                        Text("Scan last 30 days SMS", style = MaterialTheme.typography.bodyLarge)
                         Text(
-                            quickAmounts.joinToString(", ") {
-                                if (it % 1.0 == 0.0) it.toLong().toString() else it.toString()
-                            },
+                            "Import recent bank/card SMS and queue unknown cards for review",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -805,6 +736,26 @@ fun SettingsScreen(
                     onSelect = { index -> vm.setDefaultCategory(pickable[index].id) },
                 )
 
+                Text(
+                    "Default payment method",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                val cardDefaults = listOf(
+                    PaymentMethod.DEBIT_CARD,
+                    PaymentMethod.CREDIT_CARD,
+                    PaymentMethod.UNSPECIFIED,
+                )
+                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                    cardDefaults.forEachIndexed { index, option ->
+                        SegmentedButton(
+                            selected = option == defaultPaymentMethod,
+                            onClick = { vm.setDefaultPaymentMethod(option) },
+                            shape = SegmentedButtonDefaults.itemShape(index, cardDefaults.size),
+                        ) { Text(option.displayName, maxLines = 1) }
+                    }
+                }
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -846,33 +797,6 @@ fun SettingsScreen(
                 }
             }
 
-            SectionCard(title = "Data") {
-                Text(
-                    "Manual JSON export/import keeps full transaction backups. Importing merges by " +
-                        "transaction id and never deletes existing entries.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                OutlinedButton(
-                    onClick = {
-                        vm.suppressLockOnce = true
-                        exportLauncher.launch("IN-N-OUT-Export.json")
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text("Export JSON") }
-                OutlinedButton(
-                    onClick = {
-                        vm.suppressLockOnce = true
-                        importLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text("Import JSON") }
-                TextButton(
-                    onClick = { confirmReset = true },
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text("Reset all data", color = MaterialTheme.colorScheme.error) }
-            }
-
             SectionCard(title = "Updates & About") {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("Version")
@@ -883,15 +807,155 @@ fun SettingsScreen(
                     }
                     Text(buildTag, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showUpdateSourceDialog = true },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text("Update source", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            text = updateSourceUrl.ifBlank { "GitHub (${BuildConfig.GITHUB_REPO})" },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+                }
                 OutlinedButton(
                     onClick = { vm.checkForUpdates(manual = true) },
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text("Check for updates") }
+                ) { Text("Check & install updates") }
                 Text(
                     "IN N OUT — Personal expense, income, and savings tracker. Your data stays on this device.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+
+            SectionCard(title = "Backup & Data") {
+                val folderName = remember(autoBackupTreeUri) {
+                    autoBackupTreeUri?.let { raw ->
+                        runCatching { DocumentFile.fromTreeUri(context, Uri.parse(raw))?.name }.getOrNull()
+                    }
+                }
+                Text(
+                    text = if (autoBackupTreeUri != null) {
+                        "Auto-backup folder: ${folderName ?: "Selected folder"} (survives uninstall)"
+                    } else {
+                        "Auto-backup location: App backups folder on this device. Choose a folder or export a JSON snapshot for cloud/uninstall safety."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                backupError?.let { err ->
+                    Text(
+                        text = err,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                if (lastAutoBackupMillis > 0L) {
+                    val formattedTime = remember(lastAutoBackupMillis) {
+                        Instant.ofEpochMilli(lastAutoBackupMillis)
+                            .atZone(ZoneId.systemDefault())
+                            .format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT))
+                    }
+                    Text(
+                        text = "Last backup: $formattedTime · ${lastAutoBackupStatus.orEmpty()}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            backupError = null
+                            vm.suppressLockOnce = true
+                            runCatching { backupFolderLauncher.launch(null) }
+                                .onFailure {
+                                    vm.suppressLockOnce = false
+                                    backupError = "No folder picker available on this device. Automatic backups will still save to the app backups folder."
+                                }
+                        },
+                        modifier = Modifier.weight(1f),
+                    ) { Text(if (autoBackupTreeUri == null) "Choose folder" else "Change folder") }
+                    OutlinedButton(
+                        onClick = { vm.runAutoBackupNow() },
+                        modifier = Modifier.weight(1f),
+                    ) { Text("Back up now") }
+                }
+                if (autoBackupTreeUri != null) {
+                    TextButton(
+                        onClick = {
+                            backupError = null
+                            vm.clearAutoBackupFolder()
+                        },
+                    ) { Text("Reset to default app folder") }
+                }
+                Text(
+                    "Auto-backup schedule",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                    AutoBackupSchedule.entries.forEachIndexed { index, option ->
+                        SegmentedButton(
+                            selected = option == autoBackupSchedule,
+                            onClick = { vm.setAutoBackupSchedule(option) },
+                            shape = SegmentedButtonDefaults.itemShape(index, AutoBackupSchedule.entries.size),
+                        ) { Text(option.displayName) }
+                    }
+                }
+                OutlinedButton(
+                    onClick = {
+                        backupError = null
+                        vm.suppressLockOnce = true
+                        runCatching { exportLauncher.launch("IN-N-OUT-Backup.json") }
+                            .onFailure {
+                                vm.suppressLockOnce = false
+                                backupError = "Could not open file saver on this device."
+                            }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("Save snapshot to Drive / Files") }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                Text(
+                    "Manual JSON export/import keeps full transaction backups. Importing merges by " +
+                        "transaction id and never deletes existing entries.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            vm.suppressLockOnce = true
+                            exportLauncher.launch("IN-N-OUT-Export.json")
+                        },
+                        modifier = Modifier.weight(1f),
+                    ) { Text("Export JSON") }
+                    OutlinedButton(
+                        onClick = {
+                            vm.suppressLockOnce = true
+                            importLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                        },
+                        modifier = Modifier.weight(1f),
+                    ) { Text("Import JSON") }
+                }
+                TextButton(
+                    onClick = { confirmReset = true },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("Reset all data", color = MaterialTheme.colorScheme.error) }
             }
         }
     }
@@ -939,41 +1003,48 @@ fun SettingsScreen(
         )
     }
 
-    if (showQuickAmountsDialog) {
-        var text by rememberSaveable {
-            mutableStateOf(
-                quickAmounts.joinToString(", ") {
-                    if (it % 1.0 == 0.0) it.toLong().toString() else it.toString()
-                }
-            )
-        }
+    if (showUpdateSourceDialog) {
+        var sourceText by rememberSaveable(updateSourceUrl) { mutableStateOf(updateSourceUrl) }
         AlertDialog(
-            onDismissRequest = { showQuickAmountsDialog = false },
-            title = { Text("Quick-amount chips") },
+            onDismissRequest = { showUpdateSourceDialog = false },
+            title = { Text("Update source") },
             text = {
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    label = { Text("Comma-separated amounts") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Leave blank for official GitHub (${BuildConfig.GITHUB_REPO}), or enter a custom GitHub repo (owner/repo), JSON manifest URL, or direct APK URL.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedTextField(
+                        value = sourceText,
+                        onValueChange = { sourceText = it },
+                        label = { Text("Repo or URL") },
+                        placeholder = { Text(BuildConfig.GITHUB_REPO) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        val parsed = text.split(',')
-                            .mapNotNull { it.trim().toDoubleOrNull() }
-                            .filter { it > 0.0 && it.isFinite() }
-                        if (parsed.isNotEmpty()) {
-                            vm.setQuickAmounts(parsed)
-                        }
-                        showQuickAmountsDialog = false
+                        vm.setUpdateSourceUrl(sourceText)
+                        showUpdateSourceDialog = false
                     },
                 ) { Text("Save") }
             },
             dismissButton = {
-                TextButton(onClick = { showQuickAmountsDialog = false }) { Text("Cancel") }
+                Row {
+                    if (sourceText.isNotBlank()) {
+                        TextButton(
+                            onClick = {
+                                vm.setUpdateSourceUrl("")
+                                showUpdateSourceDialog = false
+                            },
+                        ) { Text("Reset") }
+                    }
+                    TextButton(onClick = { showUpdateSourceDialog = false }) { Text("Cancel") }
+                }
             },
         )
     }

@@ -96,6 +96,7 @@ fun TransactionFormScreen(
     val catalog by vm.catalog.collectAsStateWithLifecycle()
     val currency by vm.currency.collectAsStateWithLifecycle()
     val defaultCategory by vm.defaultCategoryId.collectAsStateWithLifecycle()
+    val defaultPaymentMethod by vm.defaultPaymentMethod.collectAsStateWithLifecycle()
     val learnedRules by vm.learnedCategoryRules.collectAsStateWithLifecycle()
 
     var typeKey by rememberSaveable { mutableStateOf(existing?.type?.key ?: TransactionType.EXPENSE.key) }
@@ -106,7 +107,7 @@ fun TransactionFormScreen(
     }
     var categoryManuallySelected by rememberSaveable { mutableStateOf(existing != null) }
     var paymentMethodKey by rememberSaveable {
-        mutableStateOf(existing?.paymentMethod?.key ?: PaymentMethod.UNSPECIFIED.key)
+        mutableStateOf(existing?.paymentMethod?.key ?: defaultPaymentMethod.key)
     }
     val initialZdt = remember(existing?.id) {
         existing?.let { Instant.ofEpochMilli(it.dateMillis).atZone(ZoneId.systemDefault()) }

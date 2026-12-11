@@ -15,82 +15,81 @@ import androidx.compose.ui.unit.sp
 import com.innout.app.data.AppTheme
 import com.innout.app.data.Tone
 
-// Island & Website design tokens
-private val ForestDeep = Color(0xFF0A0D0C)
-private val ForestHeroDark = Color(0xFF101513)
-private val ForestTrack = Color(0xFF1C2320)
-private val ForestBorder = Color(0xFF232B27)
-private val ForestBorderDark = Color(0xFF28332D)
-private val EmeraldPrimary = Color(0xFF0A6B43)
-private val LimeAccent = Color(0xFFB8F27C)
+// Obsidian & Sapphire Island design tokens (no green UI chrome)
+private val ObsidianDeep = Color(0xFF0A0C0E)
+private val ObsidianCard = Color(0xFF0F1217)
+private val ObsidianPanel = Color(0xFF171B23)
+private val ObsidianTrack = Color(0xFF1D222B)
+private val ObsidianBorder = Color(0xFF242A34)
 
-private val LightBg = Color(0xFFF3F6F4)
-private val LightPanel = Color(0xFFE7EDE9)
-private val LightLine = Color(0xFFDCE4DF)
-private val LightMuted = Color(0xFF5A6B62)
-private val LightIncome = Color(0xFF12B76A)
-private val LightExpense = Color(0xFFE8483C)
-
-private val DarkBg = Color(0xFF060807)
-private val DarkCard = Color(0xFF101412)
-private val DarkPanel = Color(0xFF171D1A)
-private val DarkLine = Color(0xFF212924)
-private val DarkInk = Color(0xFFEFF4F0)
-private val DarkMuted = Color(0xFF919D96)
-private val DarkIncome = Color(0xFF3DDC84)
-private val DarkExpense = Color(0xFFFF6B5E)
+private val SapphireBlue = Color(0xFF2B6CF6)
+private val SapphireBright = Color(0xFF4B85FF)
 private val CreditSky = Color(0xFF60A5FA)
 
+private val LightBg = Color(0xFFEDF1F7)
+private val LightPanel = Color(0xFFE3E9F2)
+private val LightLine = Color(0xFFD8E0EB)
+private val LightInk = Color(0xFF0E131B)
+private val LightMuted = Color(0xFF5D687A)
+private val LightIncome = Color(0xFF16A34A)
+private val LightExpense = Color(0xFFE5484D)
+
+private val DarkBg = Color(0xFF050709)
+private val DarkInk = Color(0xFFF2F5F9)
+private val DarkMuted = Color(0xFF8E98A8)
+private val DarkIncome = Color(0xFF3DDC84)
+private val DarkExpense = Color(0xFFFF6B5E)
+
 private val LightColors = lightColorScheme(
-    primary = EmeraldPrimary,
+    primary = SapphireBlue,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFD9F3BC),
-    onPrimaryContainer = ForestDeep,
-    secondary = ForestDeep,
+    primaryContainer = Color(0xFFDCE7FE),
+    onPrimaryContainer = Color(0xFF0E1B38),
+    secondary = ObsidianDeep,
     onSecondary = DarkInk,
-    secondaryContainer = Color(0xFFE2F5CE),
-    onSecondaryContainer = ForestDeep,
-    tertiary = LimeAccent,
-    onTertiary = ForestDeep,
+    secondaryContainer = Color(0xFFE2E9F7),
+    onSecondaryContainer = Color(0xFF0E1B38),
+    tertiary = CreditSky,
+    onTertiary = Color.White,
     background = LightBg,
-    onBackground = ForestDeep,
+    onBackground = LightInk,
     surface = LightBg,
-    onSurface = ForestDeep,
+    onSurface = LightInk,
     surfaceVariant = LightPanel,
     onSurfaceVariant = LightMuted,
     surfaceContainerLowest = Color.White,
     surfaceContainerLow = Color.White,
     surfaceContainer = Color.White,
     surfaceContainerHigh = LightPanel,
-    outline = Color(0xFFC5D2C8),
+    outline = Color(0xFFC2CDDD),
     outlineVariant = LightLine,
     error = LightExpense,
     onError = Color.White,
 )
 
 private val DarkColors = darkColorScheme(
-    primary = LimeAccent,
-    onPrimary = ForestDeep,
-    primaryContainer = ForestBorder,
-    onPrimaryContainer = LimeAccent,
-    secondary = DarkIncome,
-    onSecondary = Color(0xFF07140D),
-    secondaryContainer = ForestTrack,
-    onSecondaryContainer = LimeAccent,
-    tertiary = DarkIncome,
-    onTertiary = ForestDeep,
+    primary = SapphireBright,
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFF192B4D),
+    onPrimaryContainer = Color(0xFFDCE7FE),
+    secondary = SapphireBright,
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFF1A2438),
+    onSecondaryContainer = Color(0xFFDCE7FE),
+    tertiary = CreditSky,
+    onTertiary = Color.White,
     background = DarkBg,
     onBackground = DarkInk,
     surface = DarkBg,
     onSurface = DarkInk,
-    surfaceVariant = DarkPanel,
+    surfaceVariant = ObsidianPanel,
     onSurfaceVariant = DarkMuted,
-    surfaceContainerLowest = Color(0xFF07140D),
-    surfaceContainerLow = DarkCard,
-    surfaceContainer = DarkCard,
-    surfaceContainerHigh = ForestHeroDark,
-    outline = ForestBorderDark,
-    outlineVariant = DarkLine,
+    surfaceContainerLowest = ObsidianDeep,
+    surfaceContainerLow = ObsidianCard,
+    surfaceContainer = ObsidianCard,
+    surfaceContainerHigh = ObsidianPanel,
+    outline = Color(0xFF313949),
+    outlineVariant = ObsidianBorder,
     error = DarkExpense,
     onError = Color(0xFF2A0905),
 )
@@ -146,7 +145,7 @@ private val InNOutTypography = Typography(
     ),
 )
 
-/** Semantic colours and hero tokens aligned with the IN N OUT web palette. */
+/** Semantic colours and Obsidian Island tokens shared across the app. */
 @Immutable
 data class InNOutColors(
     val isDark: Boolean,
@@ -165,9 +164,9 @@ data class InNOutColors(
     val heroBorder: Color,
     val debitCoral: Color = DarkExpense,
     val creditBlue: Color = CreditSky,
-    val islandBg: Color = Color(0xFF0A0C0E),
-    val islandSurface: Color = Color(0xFF15181C),
-    val islandBorder: Color = Color(0xFF252A30),
+    val islandBg: Color = ObsidianDeep,
+    val islandSurface: Color = ObsidianPanel,
+    val islandBorder: Color = ObsidianBorder,
 ) {
     fun tone(tone: Tone): Color = when (tone) {
         Tone.GREEN -> green
@@ -181,18 +180,18 @@ data class InNOutColors(
 private val LightSemantic = InNOutColors(
     isDark = false,
     income = LightIncome,
-    expense = ForestDeep,
+    expense = LightInk,
     green = LightIncome,
-    blue = EmeraldPrimary,
+    blue = SapphireBlue,
     orange = Color(0xFFD97706),
     red = LightExpense,
-    purple = ForestBorderDark,
-    heroCard = ForestDeep,
+    purple = Color(0xFF6366F1),
+    heroCard = ObsidianDeep,
     heroInk = DarkInk,
     heroMuted = DarkMuted,
-    heroAccent = LimeAccent,
-    heroTrack = ForestTrack,
-    heroBorder = ForestBorder,
+    heroAccent = SapphireBright,
+    heroTrack = ObsidianTrack,
+    heroBorder = ObsidianBorder,
 )
 
 private val DarkSemantic = InNOutColors(
@@ -200,16 +199,16 @@ private val DarkSemantic = InNOutColors(
     income = DarkIncome,
     expense = DarkInk,
     green = DarkIncome,
-    blue = LimeAccent,
+    blue = SapphireBright,
     orange = Color(0xFFF59E0B),
     red = DarkExpense,
-    purple = Color(0xFF7DD3A7),
-    heroCard = ForestHeroDark,
+    purple = Color(0xFF818CF8),
+    heroCard = ObsidianDeep,
     heroInk = DarkInk,
     heroMuted = DarkMuted,
-    heroAccent = LimeAccent,
-    heroTrack = ForestTrack,
-    heroBorder = ForestBorderDark,
+    heroAccent = SapphireBright,
+    heroTrack = ObsidianTrack,
+    heroBorder = ObsidianBorder,
 )
 
 val LocalInNOutColors = staticCompositionLocalOf { LightSemantic }
@@ -238,4 +237,4 @@ fun InNOutTheme(theme: AppTheme, content: @Composable () -> Unit) {
 }
 
 fun parseHexColor(hex: String): Color =
-    runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrDefault(Color(0xFF5A6B62))
+    runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrDefault(Color(0xFF5D687A))
