@@ -31,17 +31,17 @@ enum class BuiltInCategory(
     val iconKey: String,
     val colorHex: String,
 ) {
-    FOOD("food", "Food", "cart", "#34C759"),
-    EATING_OUT("eatingOut", "Eating Out", "restaurant", "#00C7BE"),
-    RENT("rent", "Rent", "home", "#AF52DE"),
-    SHOPPING("shopping", "Shopping", "bag", "#FF9500"),
-    ENTERTAINMENT("entertainment", "Entertainment", "tv", "#FF2D55"),
-    TRANSPORTATION("transportation", "Transportation", "car", "#007AFF"),
-    UTILITIES("utilities", "Utilities", "bolt", "#FFCC00"),
-    SUBSCRIPTIONS("subscriptions", "Subscriptions", "repeat", "#30B0C7"),
-    HEALTHCARE("healthcare", "Healthcare", "heart", "#FF3B30"),
-    EDUCATION("education", "Education", "book", "#5856D6"),
-    OTHERS("others", "Others", "more", "#8E8E93");
+    FOOD("food", "Food", "cart", "#3B9E6D"),
+    EATING_OUT("eatingOut", "Eating Out", "restaurant", "#369996"),
+    RENT("rent", "Rent", "home", "#945EC2"),
+    SHOPPING("shopping", "Shopping", "bag", "#CC8844"),
+    ENTERTAINMENT("entertainment", "Entertainment", "tv", "#C75875"),
+    TRANSPORTATION("transportation", "Transportation", "car", "#4A74C4"),
+    UTILITIES("utilities", "Utilities", "bolt", "#BFA03F"),
+    SUBSCRIPTIONS("subscriptions", "Subscriptions", "repeat", "#458FAF"),
+    HEALTHCARE("healthcare", "Healthcare", "heart", "#C95B55"),
+    EDUCATION("education", "Education", "book", "#6664B8"),
+    OTHERS("others", "Others", "more", "#717B8A");
 
     val categoryId: String get() = "$BUILTIN_PREFIX$key"
 

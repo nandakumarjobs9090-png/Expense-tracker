@@ -1,5 +1,6 @@
 package com.innout.app.ui.screens
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -19,14 +20,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CreditCard
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CreditCard
+import androidx.compose.material.icons.rounded.DateRange
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -60,7 +61,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle as ComposeTextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -83,8 +87,10 @@ import com.innout.app.data.TransactionType
 import com.innout.app.ui.components.BarChart
 import com.innout.app.ui.components.CategoryBadge
 import com.innout.app.ui.components.EmptyNote
+import com.innout.app.ui.components.IslandGeometry
 import com.innout.app.ui.components.PaymentMethodBadge
 import com.innout.app.ui.components.SectionCard
+import com.innout.app.ui.components.softIslandShadow
 import com.innout.app.ui.theme.InNOutTheme
 import com.innout.app.ui.theme.parseHexColor
 import com.innout.app.util.Money
@@ -115,8 +121,11 @@ fun HomeScreen(
     val catalog by vm.catalog.collectAsStateWithLifecycle()
     val currency by vm.currency.collectAsStateWithLifecycle()
     val showCardBreakdown by vm.showCardBreakdownOnHome.collectAsStateWithLifecycle()
+    val maskAppAmounts by vm.maskAppAmounts.collectAsStateWithLifecycle()
+    val cardNicknames by vm.cardNicknames.collectAsStateWithLifecycle()
     val pendingSmsCaptures by vm.pendingSmsCaptures.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     var showRecent by rememberSaveable { mutableStateOf(true) }
     var editingGoal by remember { mutableStateOf<SavingsGoal?>(null) }
     var creatingGoal by remember { mutableStateOf(false) }
@@ -155,7 +164,7 @@ fun HomeScreen(
                             .padding(end = 12.dp)
                             .height(36.dp),
                     ) {
-                        Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(IslandGeometry.IconCompact))
                         Text("Add", fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp))
                     }
                 },
@@ -169,15 +178,16 @@ fun HomeScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            // ---- pending SMS card classification island pill ("Review later · N to review") ----
+            // ---- pending SMS card classification island pill ----
             if (pendingSmsCaptures.isNotEmpty()) {
                 val firstPending = pendingSmsCaptures.first()
                 Surface(
                     shape = RoundedCornerShape(50),
                     color = colors.islandBg,
-                    border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.55f)),
+                    border = BorderStroke(1.dp, colors.orange.copy(alpha = 0.55f)),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .softIslandShadow(50.dp, colors.softShadow, colors.isDark, elevation = 10.dp)
                         .clip(RoundedCornerShape(50))
                         .clickable {
                             runCatching {
@@ -196,29 +206,29 @@ fun HomeScreen(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(26.dp)
-                                .background(Color(0xFF2B210E), CircleShape),
+                                .size(28.dp)
+                                .background(colors.islandSurface, CircleShape),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                Icons.Filled.CreditCard,
+                                Icons.Rounded.CreditCard,
                                 contentDescription = null,
-                                tint = Color(0xFFF59E0B),
-                                modifier = Modifier.size(14.dp),
+                                tint = colors.orange,
+                                modifier = Modifier.size(IslandGeometry.IconCompact),
                             )
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "${pendingSmsCaptures.size} SMS to review · Debit or Credit?",
+                                text = "${pendingSmsCaptures.size} SMS to review · Debit or Credit",
                                 style = MaterialTheme.typography.labelLarge,
-                                color = Color(0xFFF3F6F8),
+                                color = colors.heroInk,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
-                                text = "${firstPending.title} · ${Money.format(firstPending.amount, currency)} — tap to classify & learn",
+                                text = "${firstPending.title} · ${if (maskAppAmounts) "••••" else Money.format(firstPending.amount, currency)} · tap to classify",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = Color(0xFF939CA6),
+                                color = colors.heroMuted,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -227,24 +237,31 @@ fun HomeScreen(
                             text = "Review",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFFF59E0B),
+                            color = colors.orange,
                         )
                     }
                 }
             }
 
             // ---- hero island card: spent this month + debit/credit split + income/net/budget ----
-            val netAccent = if (analytics.netCashflow >= 0) colors.heroAccent else Color(0xFFFF6B5E)
+            val netAccent = if (analytics.netCashflow >= 0) colors.heroAccent else colors.debitCoral
             val overBudget = analytics.budget > 0 && analytics.totalSpent > analytics.budget
+            val heroSpentColor = if (overBudget) colors.debitCoral else colors.heroInk
+            val animatedBudgetRatio by animateFloatAsState(
+                targetValue = if (analytics.budget > 0) (analytics.totalSpent / analytics.budget).coerceAtMost(1.0).toFloat() else 0f,
+                label = "heroBudgetProgress",
+            )
             Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(28.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .softIslandShadow(IslandGeometry.HeroOuter, colors.softShadow, colors.isDark, elevation = 14.dp),
+                shape = RoundedCornerShape(IslandGeometry.HeroOuter),
                 colors = CardDefaults.cardColors(containerColor = colors.islandBg),
                 border = BorderStroke(1.dp, colors.islandBorder),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             ) {
                 Column(
-                    modifier = Modifier.padding(20.dp),
+                    modifier = Modifier.padding(IslandGeometry.HeroPadding),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     Row(
@@ -258,37 +275,69 @@ fun HomeScreen(
                             letterSpacing = 1.sp,
                             color = colors.heroMuted,
                         )
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = colors.islandSurface,
-                            border = BorderStroke(1.dp, colors.islandBorder),
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .clickable { vm.setShowCardBreakdownOnHome(!showCardBreakdown) },
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = colors.islandSurface,
+                                border = BorderStroke(1.dp, colors.islandBorder),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .clickable {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        vm.setMaskAppAmounts(!maskAppAmounts)
+                                    },
                             ) {
                                 Icon(
-                                    imageVector = if (showCardBreakdown) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
-                                    contentDescription = "Toggle Debit and Credit breakdown",
-                                    tint = if (showCardBreakdown) colors.heroAccent else colors.heroMuted,
-                                    modifier = Modifier.size(13.dp),
+                                    imageVector = if (maskAppAmounts) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                    contentDescription = if (maskAppAmounts) "Show amounts" else "Hide amounts",
+                                    tint = if (maskAppAmounts) colors.heroAccent else colors.heroMuted,
+                                    modifier = Modifier
+                                        .padding(horizontal = 8.dp, vertical = 5.dp)
+                                        .size(14.dp),
                                 )
-                                Text(
-                                    text = if (showCardBreakdown) "Debit / Credit" else "Show Cards",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (showCardBreakdown) colors.heroInk else colors.heroMuted,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = colors.islandSurface,
+                                border = BorderStroke(1.dp, colors.islandBorder),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .clickable {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        vm.setShowCardBreakdownOnHome(!showCardBreakdown)
+                                    },
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.CreditCard,
+                                        contentDescription = "Toggle Debit and Credit breakdown",
+                                        tint = if (showCardBreakdown) colors.heroAccent else colors.heroMuted,
+                                        modifier = Modifier.size(13.dp),
+                                    )
+                                    Text(
+                                        text = if (showCardBreakdown) "Cards" else "Cards off",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (showCardBreakdown) colors.heroInk else colors.heroMuted,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
                             }
                         }
                     }
 
                     Text(
-                        text = Money.format(analytics.totalSpent, currency),
+                        text = if (maskAppAmounts) {
+                            AnnotatedString("••••")
+                        } else {
+                            Money.formatStyledWithColor(analytics.totalSpent, currency, heroSpentColor)
+                        },
                         style = ComposeTextStyle(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Black,
@@ -296,7 +345,7 @@ fun HomeScreen(
                             letterSpacing = (-1.5).sp,
                             fontFeatureSettings = "tnum",
                         ),
-                        color = if (overBudget) Color(0xFFFF6B5E) else colors.heroInk,
+                        color = heroSpentColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.fillMaxWidth(),
@@ -309,7 +358,7 @@ fun HomeScreen(
                         ) {
                             CardSplitPill(
                                 label = "Debit Card",
-                                amount = Money.format(analytics.debitSpent, currency),
+                                amount = if (maskAppAmounts) AnnotatedString("••••") else Money.formatStyledWithColor(analytics.debitSpent, currency, colors.heroInk),
                                 count = analytics.debitCount,
                                 dotColor = colors.debitCoral,
                                 containerColor = colors.islandSurface,
@@ -320,7 +369,7 @@ fun HomeScreen(
                             )
                             CardSplitPill(
                                 label = "Credit Card",
-                                amount = Money.format(analytics.creditSpent, currency),
+                                amount = if (maskAppAmounts) AnnotatedString("••••") else Money.formatStyledWithColor(analytics.creditSpent, currency, colors.heroInk),
                                 count = analytics.creditCount,
                                 dotColor = colors.creditBlue,
                                 containerColor = colors.islandSurface,
@@ -343,33 +392,22 @@ fun HomeScreen(
                                         .background(colors.heroTrack),
                                 ) {
                                     if (debitFraction > 0f) {
-                                        Box(
-                                            Modifier
-                                                .weight(debitFraction)
-                                                .height(6.dp)
-                                                .background(colors.debitCoral),
-                                        )
+                                        Box(Modifier.weight(debitFraction).height(6.dp).background(colors.debitCoral))
                                     }
                                     if (creditFraction > 0f) {
-                                        Box(
-                                            Modifier
-                                                .weight(creditFraction)
-                                                .height(6.dp)
-                                                .background(colors.creditBlue),
-                                        )
+                                        Box(Modifier.weight(creditFraction).height(6.dp).background(colors.creditBlue))
                                     }
                                     if (otherFraction > 0f) {
-                                        Box(
-                                            Modifier
-                                                .weight(otherFraction)
-                                                .height(6.dp)
-                                                .background(Color(0xFF4B5563)),
-                                        )
+                                        Box(Modifier.weight(otherFraction).height(6.dp).background(colors.heroMuted.copy(alpha = 0.45f)))
                                     }
                                 }
                                 if (analytics.unspecifiedSpent > 0.0) {
                                     Text(
-                                        text = "Other / unassigned: ${Money.format(analytics.unspecifiedSpent, currency)}",
+                                        text = if (maskAppAmounts) {
+                                            "Other / unassigned: ••••"
+                                        } else {
+                                            "Other / unassigned: ${Money.format(analytics.unspecifiedSpent, currency)}"
+                                        },
                                         style = MaterialTheme.typography.bodySmall,
                                         color = colors.heroMuted,
                                     )
@@ -379,33 +417,51 @@ fun HomeScreen(
                     }
 
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        HeroMetric("Income", Money.format(analytics.totalIncome, currency), Color(0xFF3DDC84), colors.heroMuted, Modifier.weight(1f))
+                        val incomeInk = Color(0xFF4FB885)
+                        HeroMetric(
+                            "Income",
+                            if (maskAppAmounts) AnnotatedString("••••") else Money.formatStyledWithColor(analytics.totalIncome, currency, incomeInk),
+                            incomeInk,
+                            colors.heroMuted,
+                            Modifier.weight(1f),
+                        )
                         Box(Modifier.width(1.dp).height(28.dp).background(colors.heroTrack))
-                        HeroMetric("Net", Money.format(analytics.netCashflow, currency), netAccent, colors.heroMuted, Modifier.weight(1f))
+                        HeroMetric(
+                            "Net",
+                            if (maskAppAmounts) AnnotatedString("••••") else Money.formatStyledWithColor(analytics.netCashflow, currency, netAccent),
+                            netAccent,
+                            colors.heroMuted,
+                            Modifier.weight(1f),
+                        )
                         if (analytics.budget > 0) {
                             Box(Modifier.width(1.dp).height(28.dp).background(colors.heroTrack))
-                            HeroMetric("Budget", Money.format(analytics.budget, currency), colors.heroInk, colors.heroMuted, Modifier.weight(1f))
+                            HeroMetric(
+                                "Budget",
+                                if (maskAppAmounts) AnnotatedString("••••") else Money.formatStyledWithColor(analytics.budget, currency, colors.heroInk),
+                                colors.heroInk,
+                                colors.heroMuted,
+                                Modifier.weight(1f),
+                            )
                         }
                     }
                     if (analytics.budget > 0) {
-                        val progress = (analytics.totalSpent / analytics.budget).coerceAtMost(1.0).toFloat()
                         val progressColor = when {
-                            progress < 0.75f -> colors.heroAccent
-                            progress < 0.9f -> Color(0xFFF59E0B)
-                            else -> Color(0xFFFF6B5E)
+                            animatedBudgetRatio < 0.75f -> colors.heroAccent
+                            animatedBudgetRatio < 0.9f -> colors.orange
+                            else -> colors.debitCoral
                         }
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             LinearProgressIndicator(
-                                progress = { progress },
+                                progress = { animatedBudgetRatio },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(8.dp)
+                                    .height(7.dp)
                                     .clip(RoundedCornerShape(6.dp)),
                                 color = progressColor,
                                 trackColor = colors.heroTrack,
                             )
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("${(progress * 100).toInt()}% of budget", style = MaterialTheme.typography.bodySmall, color = colors.heroMuted)
+                                Text("${(animatedBudgetRatio * 100).toInt()}% of budget", style = MaterialTheme.typography.bodySmall, color = colors.heroMuted)
                                 Text("${analytics.daysRemainingInMonth} days left", style = MaterialTheme.typography.bodySmall, color = colors.heroMuted)
                             }
                         }
@@ -417,23 +473,27 @@ fun HomeScreen(
             val forecast = remember(analytics) { ForecastCalculator.compute(analytics) }
             SectionCard(title = "Month-End Forecast") {
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    val projectedInk = MaterialTheme.colorScheme.onSurface
+                    val projectedNetInk = if (forecast.projectedNetSavings >= 0) colors.green else colors.red
                     Metric(
                         title = "Projected Spend",
-                        value = Money.format(forecast.projectedSpend, currency),
-                        color = MaterialTheme.colorScheme.onSurface,
+                        value = if (maskAppAmounts) AnnotatedString("••••") else Money.formatStyledWithColor(forecast.projectedSpend, currency, projectedInk),
+                        color = projectedInk,
                         modifier = Modifier.weight(1f),
                     )
                     VerticalRule()
                     Metric(
                         title = "Projected Net",
-                        value = Money.format(forecast.projectedNetSavings, currency),
-                        color = if (forecast.projectedNetSavings >= 0) colors.green else colors.red,
+                        value = if (maskAppAmounts) AnnotatedString("••••") else Money.formatStyledWithColor(forecast.projectedNetSavings, currency, projectedNetInk),
+                        color = projectedNetInk,
                         modifier = Modifier.weight(1f),
                     )
                 }
                 forecast.budgetVariance?.let { variance ->
                     Text(
-                        text = if (variance >= 0) {
+                        text = if (maskAppAmounts) {
+                            "Budget forecast hidden"
+                        } else if (variance >= 0) {
                             "On pace to finish ${Money.format(variance, currency)} under budget."
                         } else {
                             "At this pace, spending will exceed budget by ${Money.format(-variance, currency)}."
@@ -449,7 +509,7 @@ fun HomeScreen(
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("Savings Goals", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                     TextButton(onClick = { creatingGoal = true }) {
-                        Icon(Icons.Filled.Add, contentDescription = null)
+                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(IslandGeometry.IconCompact))
                         Text("New Goal", modifier = Modifier.padding(start = 4.dp))
                     }
                 }
@@ -537,11 +597,17 @@ fun HomeScreen(
                 } else {
                     top.forEachIndexed { index, (categoryId, amount) ->
                         val category = catalog.category(categoryId)
+                        val rowInk = MaterialTheme.colorScheme.onSurface
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             CategoryBadge(category)
                             Text(category.displayName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 10.dp).weight(1f))
                             Column(horizontalAlignment = Alignment.End) {
-                                Text(Money.format(amount, currency), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    text = if (maskAppAmounts) AnnotatedString("••••") else Money.formatStyledWithColor(amount, currency, rowInk),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = rowInk,
+                                )
                                 if (analytics.totalSpent > 0) {
                                     Text("${((amount / analytics.totalSpent) * 100).toInt()}%", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
@@ -557,7 +623,7 @@ fun HomeScreen(
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("Recent Transactions", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                     TextButton(onClick = { showRecent = !showRecent }) {
-                        Icon(if (showRecent) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, contentDescription = null)
+                        Icon(if (showRecent) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(IslandGeometry.IconCompact))
                         Text(if (showRecent) "Hide" else "Show")
                     }
                 }
@@ -567,10 +633,10 @@ fun HomeScreen(
                     } else {
                         val latest = transactions.sortedByDescending { it.dateMillis }.take(5)
                         latest.forEachIndexed { index, transaction ->
-                            RecentRow(transaction, vm, currency) { onEdit(transaction.id) }
+                            RecentRow(transaction, vm, currency, maskAppAmounts, cardNicknames) { onEdit(transaction.id) }
                             if (index != latest.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         }
-                        OutlinedButton(onClick = onViewAll, modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(onClick = onViewAll, shape = RoundedCornerShape(IslandGeometry.CardInner), modifier = Modifier.fillMaxWidth()) {
                             Text("View All Transactions")
                         }
                     }
@@ -647,7 +713,7 @@ private fun SavingsGoalDialog(
                 Text(if (initial == null) "New Savings Goal" else "Edit Savings Goal")
                 if (onDelete != null) {
                     IconButton(onClick = onDelete) {
-                        Icon(Icons.Filled.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error)
+                        Icon(Icons.Rounded.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error)
                     }
                 }
             }
@@ -693,7 +759,7 @@ private fun SavingsGoalDialog(
                     onClick = { showDatePicker = true },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Icon(Icons.Filled.DateRange, contentDescription = null)
+                    Icon(Icons.Rounded.DateRange, contentDescription = null, modifier = Modifier.size(IslandGeometry.IconCompact))
                     Text(
                         text = if (hasTargetDate) {
                             "Target: ${LocalDate.ofEpochDay(targetEpochDay).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))}"
@@ -814,7 +880,7 @@ private fun ContributeGoalDialog(
 }
 
 @Composable
-private fun Metric(title: String, value: String, color: Color, modifier: Modifier = Modifier) {
+private fun Metric(title: String, value: AnnotatedString, color: Color, modifier: Modifier = Modifier) {
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(title, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -824,7 +890,7 @@ private fun Metric(title: String, value: String, color: Color, modifier: Modifie
 @Composable
 private fun CardSplitPill(
     label: String,
-    amount: String,
+    amount: AnnotatedString,
     count: Int,
     dotColor: Color,
     containerColor: Color,
@@ -835,7 +901,7 @@ private fun CardSplitPill(
 ) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(IslandGeometry.HeroInner),
         color = containerColor,
         border = BorderStroke(1.dp, borderColor),
     ) {
@@ -878,7 +944,7 @@ private fun CardSplitPill(
 }
 
 @Composable
-private fun HeroMetric(title: String, value: String, color: Color, labelColor: Color, modifier: Modifier = Modifier) {
+private fun HeroMetric(title: String, value: AnnotatedString, color: Color, labelColor: Color, modifier: Modifier = Modifier) {
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(title, style = MaterialTheme.typography.labelMedium, color = labelColor)
         Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -896,9 +962,17 @@ private fun VerticalRule() {
 }
 
 @Composable
-private fun RecentRow(transaction: Transaction, vm: MainViewModel, currency: String, onClick: () -> Unit) {
+private fun RecentRow(
+    transaction: Transaction,
+    vm: MainViewModel,
+    currency: String,
+    masked: Boolean,
+    cardNicknames: Map<String, String>,
+    onClick: () -> Unit,
+) {
     val catalog by vm.catalog.collectAsStateWithLifecycle()
     val category = catalog.category(transaction.categoryId)
+    val rowColor = amountColor(transaction.type)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -918,7 +992,11 @@ private fun RecentRow(transaction: Transaction, vm: MainViewModel, currency: Str
                     modifier = Modifier.weight(1f, fill = false),
                 )
                 if (transaction.paymentMethod != PaymentMethod.UNSPECIFIED) {
-                    PaymentMethodBadge(transaction.paymentMethod, transaction.cardLast4)
+                    PaymentMethodBadge(
+                        paymentMethod = transaction.paymentMethod,
+                        cardLast4 = transaction.cardLast4,
+                        nickname = transaction.cardLast4?.let { cardNicknames[it] },
+                    )
                 }
             }
             Text(
@@ -930,10 +1008,10 @@ private fun RecentRow(transaction: Transaction, vm: MainViewModel, currency: Str
             )
         }
         Text(
-            text = amountLabel(transaction, currency),
+            text = if (masked) AnnotatedString("••••") else amountStyledLabel(transaction, currency, rowColor),
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.SemiBold,
-            color = amountColor(transaction.type),
+            color = rowColor,
         )
     }
 }
@@ -941,6 +1019,11 @@ private fun RecentRow(transaction: Transaction, vm: MainViewModel, currency: Str
 fun amountLabel(transaction: Transaction, currency: String): String {
     val formatted = Money.format(transaction.amount, currency)
     return if (transaction.type == TransactionType.INCOME) "+$formatted" else formatted
+}
+
+fun amountStyledLabel(transaction: Transaction, currency: String, color: Color): AnnotatedString {
+    val prefix = if (transaction.type == TransactionType.INCOME) "+" else ""
+    return Money.formatStyledWithColor(transaction.amount, currency, color, prefix = prefix)
 }
 
 @Composable

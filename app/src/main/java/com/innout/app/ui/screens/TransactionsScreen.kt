@@ -21,10 +21,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ArrowDropDown
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -53,6 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,6 +71,7 @@ import com.innout.app.data.TransactionType
 import com.innout.app.data.TypeFilter
 import com.innout.app.ui.components.AppIcon
 import com.innout.app.ui.components.CategoryBadge
+import com.innout.app.ui.components.IslandGeometry
 import com.innout.app.ui.components.MonthSwitcher
 import com.innout.app.ui.components.PaymentMethodBadge
 import com.innout.app.ui.components.SectionCard
@@ -98,6 +100,8 @@ fun TransactionsScreen(
     val currency by vm.currency.collectAsStateWithLifecycle()
     val filters by vm.filters.collectAsStateWithLifecycle()
     val budgets by vm.budgets.collectAsStateWithLifecycle()
+    val maskAppAmounts by vm.maskAppAmounts.collectAsStateWithLifecycle()
+    val cardNicknames by vm.cardNicknames.collectAsStateWithLifecycle()
     var showCategorySheet by remember { mutableStateOf(false) }
     var selectedForAction by remember { mutableStateOf<Transaction?>(null) }
 
@@ -121,7 +125,7 @@ fun TransactionsScreen(
                 title = { Text("Transactions") },
                 actions = {
                     TextButton(onClick = onAdd) {
-                        Icon(Icons.Filled.Add, contentDescription = null)
+                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(IslandGeometry.IconCompact))
                         Text("Add", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp))
                     }
                 },
@@ -141,7 +145,7 @@ fun TransactionsScreen(
                 value = filters.search,
                 onValueChange = { text -> vm.updateFilters { it.copy(search = text) } },
                 placeholder = { Text("Search transactions") },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(IslandGeometry.IconStandard)) },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -180,17 +184,19 @@ fun TransactionsScreen(
                     label = {
                         Text(if (filters.excludedCategoryIds.isEmpty()) "Categories" else "Categories ($shown/${filterCategories.size})")
                     },
-                    trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    trailingIcon = { Icon(Icons.Rounded.ArrowDropDown, contentDescription = null, modifier = Modifier.size(18.dp)) },
                 )
             }
 
             if (visible.isNotEmpty()) {
+                val netColor = if (net >= 0) colors.green else colors.red
+                val spentColor = MaterialTheme.colorScheme.onSurface
                 SectionCard(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SummaryMetric("Income", Money.format(totalIncome, currency), colors.green, Modifier.weight(1f))
-                        SummaryMetric("Spent", Money.format(totalSpent, currency), MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
-                        SummaryMetric("Net", Money.format(net, currency), if (net >= 0) colors.green else colors.red, Modifier.weight(1f))
-                        SummaryMetric("Items", visible.size.toString(), MaterialTheme.colorScheme.onSurface, Modifier.width(48.dp))
+                        SummaryMetric("Income", if (maskAppAmounts) AnnotatedString("••••") else Money.formatStyledWithColor(totalIncome, currency, colors.green), colors.green, Modifier.weight(1f))
+                        SummaryMetric("Spent", if (maskAppAmounts) AnnotatedString("••••") else Money.formatStyledWithColor(totalSpent, currency, spentColor), spentColor, Modifier.weight(1f))
+                        SummaryMetric("Net", if (maskAppAmounts) AnnotatedString("••••") else Money.formatStyledWithColor(net, currency, netColor), netColor, Modifier.weight(1f))
+                        SummaryMetric("Items", AnnotatedString(visible.size.toString()), spentColor, Modifier.width(48.dp))
                     }
                     if (budget > 0) {
                         val progress = (totalSpent / budget).coerceAtMost(1.0).toFloat()
@@ -237,6 +243,8 @@ fun TransactionsScreen(
                             transaction = transaction,
                             category = category,
                             currency = currency,
+                            masked = maskAppAmounts,
+                            cardNicknames = cardNicknames,
                             modifier = Modifier.combinedClickable(
                                 onClick = { onEdit(transaction.id) },
                                 onLongClick = { selectedForAction = transaction },
@@ -298,7 +306,7 @@ fun TransactionsScreen(
 }
 
 @Composable
-private fun SummaryMetric(title: String, value: String, color: Color, modifier: Modifier = Modifier) {
+private fun SummaryMetric(title: String, value: AnnotatedString, color: Color, modifier: Modifier = Modifier) {
     Column(modifier = modifier) {
         Text(title, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(
@@ -325,7 +333,7 @@ private fun <T> DropdownChip(
         AssistChip(
             onClick = { expanded = true },
             label = { Text("$prefix: ${optionLabel(selected)}") },
-            trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            trailingIcon = { Icon(Icons.Rounded.ArrowDropDown, contentDescription = null, modifier = Modifier.size(18.dp)) },
         )
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             for (option in options) {
@@ -333,7 +341,7 @@ private fun <T> DropdownChip(
                     text = { Text(optionLabel(option)) },
                     onClick = { onSelect(option); expanded = false },
                     trailingIcon = if (option == selected) {
-                        { Icon(Icons.Filled.Check, contentDescription = "Selected") }
+                        { Icon(Icons.Rounded.Check, contentDescription = "Selected") }
                     } else null,
                 )
             }
@@ -342,10 +350,18 @@ private fun <T> DropdownChip(
 }
 
 @Composable
-private fun TransactionRow(transaction: Transaction, category: FinanceCategory, currency: String, modifier: Modifier = Modifier) {
+private fun TransactionRow(
+    transaction: Transaction,
+    category: FinanceCategory,
+    currency: String,
+    masked: Boolean,
+    cardNicknames: Map<String, String>,
+    modifier: Modifier = Modifier,
+) {
     val zdt = Instant.ofEpochMilli(transaction.dateMillis).atZone(ZoneId.systemDefault())
     val date = zdt.toLocalDate()
     val timeLabel = zdt.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
+    val rowColor = amountColor(transaction.type)
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -356,7 +372,7 @@ private fun TransactionRow(transaction: Transaction, category: FinanceCategory, 
         Column(
             modifier = Modifier
                 .width(44.dp)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(8.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(IslandGeometry.CardInner))
                 .padding(vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -377,7 +393,11 @@ private fun TransactionRow(transaction: Transaction, category: FinanceCategory, 
                     modifier = Modifier.weight(1f, fill = false),
                 )
                 if (transaction.paymentMethod != PaymentMethod.UNSPECIFIED) {
-                    PaymentMethodBadge(transaction.paymentMethod, transaction.cardLast4)
+                    PaymentMethodBadge(
+                        paymentMethod = transaction.paymentMethod,
+                        cardLast4 = transaction.cardLast4,
+                        nickname = transaction.cardLast4?.let { cardNicknames[it] },
+                    )
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -392,10 +412,10 @@ private fun TransactionRow(transaction: Transaction, category: FinanceCategory, 
             }
         }
         Text(
-            text = amountLabel(transaction, currency),
+            text = if (masked) AnnotatedString("••••") else amountStyledLabel(transaction, currency, rowColor),
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold,
-            color = amountColor(transaction.type),
+            color = rowColor,
             modifier = Modifier.padding(start = 8.dp),
         )
     }
@@ -414,7 +434,7 @@ private fun EmptyState(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Icon(Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(64.dp), tint = MaterialTheme.colorScheme.outlineVariant)
+        Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(56.dp), tint = MaterialTheme.colorScheme.outline)
         Text("No Transactions Found", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp))
         val message = when {
             hasSearch -> "Try adjusting your search or filters"
@@ -430,9 +450,9 @@ private fun EmptyState(
         )
         when {
             hasSearch -> Unit
-            hasCategoryFilter -> OutlinedButton(onClick = onResetFilters, modifier = Modifier.padding(top = 16.dp)) { Text("Reset Filters") }
-            else -> Button(onClick = onAdd, modifier = Modifier.padding(top = 16.dp)) {
-                Icon(Icons.Filled.Add, contentDescription = null)
+            hasCategoryFilter -> OutlinedButton(onClick = onResetFilters, shape = RoundedCornerShape(IslandGeometry.CardInner), modifier = Modifier.padding(top = 16.dp)) { Text("Reset Filters") }
+            else -> Button(onClick = onAdd, shape = RoundedCornerShape(50), modifier = Modifier.padding(top = 16.dp)) {
+                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(IslandGeometry.IconCompact))
                 Text("Add Transaction", modifier = Modifier.padding(start = 8.dp))
             }
         }

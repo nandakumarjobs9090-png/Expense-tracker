@@ -198,14 +198,14 @@ class InNOutWidget : GlanceAppWidget() {
     }
 }
 
-private val IslandBg = ColorProvider(Color(0xFF0A0C0E))
-private val IslandTrack = ColorProvider(Color(0xFF171B23))
-private val HeroInk = ColorProvider(Color(0xFFF3F6F8))
-private val HeroMuted = ColorProvider(Color(0xFF8E98A8))
-private val SapphireAccent = ColorProvider(Color(0xFF3474FF))
-private val CreditSky = ColorProvider(Color(0xFF60A5FA))
-private val IncomeGreen = ColorProvider(Color(0xFF3DDC84))
-private val ExpenseRed = ColorProvider(Color(0xFFFF6B5E))
+private val IslandBg = ColorProvider(Color(0xFF11161F))
+private val IslandTrack = ColorProvider(Color(0xFF1D2532))
+private val HeroInk = ColorProvider(Color(0xFFEEF3F9))
+private val HeroMuted = ColorProvider(Color(0xFF8E9BB0))
+private val SapphireAccent = ColorProvider(Color(0xFF567FD1))
+private val CreditSky = ColorProvider(Color(0xFF6A97DF))
+private val IncomeGreen = ColorProvider(Color(0xFF46B07E))
+private val ExpenseRed = ColorProvider(Color(0xFFD96B64))
 
 @androidx.compose.runtime.Composable
 private fun WidgetContent(context: Context, data: WidgetData) {

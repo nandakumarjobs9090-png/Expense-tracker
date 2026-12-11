@@ -49,6 +49,12 @@ class SettingsStore(context: Context) {
     private val _maskWidgetAmounts = MutableStateFlow(prefs.getBoolean(KEY_MASK_WIDGET_AMOUNTS, false))
     val maskWidgetAmounts: StateFlow<Boolean> = _maskWidgetAmounts.asStateFlow()
 
+    private val _maskAppAmounts = MutableStateFlow(prefs.getBoolean(KEY_MASK_APP_AMOUNTS, false))
+    val maskAppAmounts: StateFlow<Boolean> = _maskAppAmounts.asStateFlow()
+
+    private val _cardNicknames = MutableStateFlow(loadCardNicknames())
+    val cardNicknames: StateFlow<Map<String, String>> = _cardNicknames.asStateFlow()
+
     private val _showCardBreakdownOnHome = MutableStateFlow(prefs.getBoolean(KEY_SHOW_CARD_BREAKDOWN_HOME, true))
     val showCardBreakdownOnHome: StateFlow<Boolean> = _showCardBreakdownOnHome.asStateFlow()
 
@@ -298,6 +304,24 @@ class SettingsStore(context: Context) {
         prefs.edit().putString(KEY_UPDATE_SOURCE_URL, cleaned).apply()
     }
 
+    fun setMaskAppAmounts(masked: Boolean) {
+        _maskAppAmounts.value = masked
+        prefs.edit().putBoolean(KEY_MASK_APP_AMOUNTS, masked).apply()
+    }
+
+    fun setCardNickname(cardLast4: String, nickname: String?) {
+        val cleaned4 = cardLast4.trim().take(8)
+        if (cleaned4.isEmpty()) return
+        val name = nickname?.trim().orEmpty()
+        val updated = if (name.isEmpty()) {
+            _cardNicknames.value - cleaned4
+        } else {
+            _cardNicknames.value + (cleaned4 to name.take(24))
+        }
+        _cardNicknames.value = updated
+        prefs.edit().putString(KEY_CARD_NICKNAMES, json.encodeToString(updated)).apply()
+    }
+
     fun setAutoCaptureNotificationsEnabled(enabled: Boolean) {
         _autoCaptureNotificationsEnabled.value = enabled
         prefs.edit().putBoolean(KEY_AUTO_CAPTURE_NOTIFICATIONS, enabled).apply()
@@ -327,6 +351,8 @@ class SettingsStore(context: Context) {
         _shakeSensitivity.value = ShakeSensitivity.MEDIUM
         _biometricLockEnabled.value = false
         _maskWidgetAmounts.value = false
+        _maskAppAmounts.value = false
+        _cardNicknames.value = emptyMap()
         _showCardBreakdownOnHome.value = true
         _promptUnknownCardFromSms.value = true
         _autoBackupTreeUri.value = null
@@ -354,6 +380,11 @@ class SettingsStore(context: Context) {
 
     private fun loadLearnedRules(): Map<String, String> {
         val raw = prefs.getString(KEY_LEARNED_RULES, null) ?: return emptyMap()
+        return runCatching { json.decodeFromString<Map<String, String>>(raw) }.getOrDefault(emptyMap())
+    }
+
+    private fun loadCardNicknames(): Map<String, String> {
+        val raw = prefs.getString(KEY_CARD_NICKNAMES, null) ?: return emptyMap()
         return runCatching { json.decodeFromString<Map<String, String>>(raw) }.getOrDefault(emptyMap())
     }
 
@@ -396,6 +427,8 @@ class SettingsStore(context: Context) {
         private const val KEY_SHAKE_SENSITIVITY = "shakeSensitivity"
         private const val KEY_BIOMETRIC_LOCK = "biometricLockEnabled"
         private const val KEY_MASK_WIDGET_AMOUNTS = "maskWidgetAmounts"
+        private const val KEY_MASK_APP_AMOUNTS = "maskAppAmounts"
+        private const val KEY_CARD_NICKNAMES = "cardNicknames"
         private const val KEY_SHOW_CARD_BREAKDOWN_HOME = "showCardBreakdownOnHome"
         private const val KEY_PROMPT_UNKNOWN_CARD_SMS = "promptUnknownCardFromSms"
         private const val KEY_AUTO_BACKUP_URI = "autoBackupTreeUri"

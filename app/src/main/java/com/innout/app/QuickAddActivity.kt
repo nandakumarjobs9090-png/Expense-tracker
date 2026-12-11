@@ -44,12 +44,12 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -79,11 +79,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -103,6 +107,7 @@ import com.innout.app.data.TransactionType
 import com.innout.app.notifications.NotificationHelper
 import com.innout.app.smart.AutoCategorizer
 import com.innout.app.ui.components.CategoryBadge
+import com.innout.app.ui.components.IslandGeometry
 import com.innout.app.ui.theme.InNOutTheme
 import com.innout.app.util.Money
 import kotlinx.coroutines.delay
@@ -119,16 +124,18 @@ import java.util.Currency
 import java.util.Locale
 import java.util.UUID
 
-private val IslandBg = Color(0xFF0A0C0E)
-private val IslandSurface = Color(0xFF15181C)
-private val IslandBorder = Color(0xFF252A30)
-private val IslandInk = Color(0xFFF3F6F8)
-private val IslandMuted = Color(0xFF939CA6)
-private val IslandActionBlue = Color(0xFF3474FF)
-private val IslandDebitCoral = Color(0xFFFF6B5E)
-private val IslandCreditSky = Color(0xFF60A5FA)
-private val IslandAmber = Color(0xFFF59E0B)
-private val IslandConfirmGreen = Color(0xFF3DDC84)
+// Calmed, slate-tinted Island tokens (concentric 28dp outer / 16dp padding -> 12dp inner)
+private val IslandBg = Color(0xFF11161F)
+private val IslandSurface = Color(0xFF1A212E)
+private val IslandBorder = Color(0xFF273245)
+private val IslandInk = Color(0xFFEEF3F9)
+private val IslandMuted = Color(0xFF8E9BB0)
+private val IslandActionCobalt = Color(0xFF3E68B8)
+private val IslandDebitCoral = Color(0xFFD96B64)
+private val IslandCreditSky = Color(0xFF6A97DF)
+private val IslandAmber = Color(0xFFD69A4A)
+private val IslandConfirmSage = Color(0xFF46B07E)
+private val IslandShadow = Color(0xFF1B2B4B)
 
 private const val LAST_ENTRY_VISIBLE_WINDOW_MS = 60_000L
 
@@ -171,6 +178,7 @@ class QuickAddActivity : ComponentActivity() {
             val lastQuickTxId by settings.lastQuickTransactionId.collectAsStateWithLifecycle()
             val lastQuickSavedAtMillis by settings.lastQuickSavedAtMillis.collectAsStateWithLifecycle()
             val learnedRules by settings.learnedCategoryRules.collectAsStateWithLifecycle()
+            val cardNicknames by settings.cardNicknames.collectAsStateWithLifecycle()
             val transactions by repository.transactions.collectAsStateWithLifecycle(initialValue = emptyList())
             val budgets by repository.budgets.collectAsStateWithLifecycle(initialValue = emptyMap())
 
@@ -217,6 +225,7 @@ class QuickAddActivity : ComponentActivity() {
                     lastUsedCategoryId = lastUsedCategoryId,
                     favouriteCategoryIds = favouriteCategoryIds,
                     learnedRules = learnedRules,
+                    cardNicknames = cardNicknames,
                     transactions = transactions,
                     lastQuickTx = lastQuickTx,
                     lastQuickSavedAtMillis = lastQuickSavedAtMillis,
@@ -269,7 +278,7 @@ class QuickAddActivity : ComponentActivity() {
                         finishAndRemoveTask()
                     },
                     onCompleteAndClose = { finishAndRemoveTask() },
-                    onSave = { existingId, titleOverride, amount, type, category, dateMillis, paymentMethod ->
+                    onSave = { existingId, titleOverride, amount, type, category, dateMillis, paymentMethod, nicknameOverride ->
                         val nowSaved = System.currentTimeMillis()
                         val txId = existingId ?: UUID.randomUUID().toString()
                         val resolvedTitle = titleOverride?.trim()?.takeIf { it.isNotEmpty() } ?: category.displayName
@@ -286,6 +295,10 @@ class QuickAddActivity : ComponentActivity() {
                         )
                         settings.setLastUsedCategoryId(category.id)
                         settings.setLastQuickTransactionId(tx.id, nowSaved)
+
+                        if (!cardLast4Extra.isNullOrBlank() && !nicknameOverride.isNullOrBlank()) {
+                            settings.setCardNickname(cardLast4Extra, nicknameOverride)
+                        }
 
                         var learnedKey: String? = null
                         if (!cardRuleKeyExtra.isNullOrBlank() &&
@@ -367,6 +380,7 @@ private fun IslandPromptHost(
     lastUsedCategoryId: String?,
     favouriteCategoryIds: List<String>,
     learnedRules: Map<String, String>,
+    cardNicknames: Map<String, String>,
     transactions: List<Transaction>,
     lastQuickTx: Transaction?,
     lastQuickSavedAtMillis: Long,
@@ -396,9 +410,11 @@ private fun IslandPromptHost(
         category: FinanceCategory,
         dateMillis: Long,
         paymentMethod: PaymentMethod,
+        cardNickname: String?,
     ) -> Unit,
 ) {
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     val visibleCategories = remember(catalog) { catalog.visibleCategories }
     val orderedCategories = remember(visibleCategories, favouriteCategoryIds) {
         val favSet = favouriteCategoryIds.toSet()
@@ -435,6 +451,9 @@ private fun IslandPromptHost(
             }
         )
     }
+    var cardNicknameText by rememberSaveable(launchKey, cardLast4) {
+        mutableStateOf(cardLast4?.let { cardNicknames[it] }.orEmpty())
+    }
     var cardPickedExplicitly by rememberSaveable(launchKey) {
         mutableStateOf(!needsPaymentMethod || (!prefillPaymentMethodKey.isNullOrBlank() && prefillPaymentMethodKey != PaymentMethod.UNSPECIFIED.key))
     }
@@ -452,7 +471,7 @@ private fun IslandPromptHost(
     var showDatePicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
 
-    // Edit & Undo bar is only shown within 1 minute of saving via Quick Add.
+    // Edit & Undo bar is only visible within 1 minute of saving via Quick Add.
     var withinOneMinuteWindow by remember(lastQuickSavedAtMillis, launchKey) {
         val elapsed = System.currentTimeMillis() - lastQuickSavedAtMillis
         mutableStateOf(lastQuickSavedAtMillis > 0L && elapsed in 0L..LAST_ENTRY_VISIBLE_WINDOW_MS)
@@ -543,19 +562,29 @@ private fun IslandPromptHost(
                 .toInstant()
                 .toEpochMilli()
         }
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         keyboardController?.hide()
-        onSave(editingId, itemText, amount, type, category, dateMillis, paymentMethod)
+        onSave(
+            editingId,
+            itemText,
+            amount,
+            type,
+            category,
+            dateMillis,
+            paymentMethod,
+            cardNicknameText.trim().takeIf { it.isNotEmpty() },
+        )
     }
 
     val darkTextColors = OutlinedTextFieldDefaults.colors(
         focusedTextColor = IslandInk,
         unfocusedTextColor = IslandInk,
-        focusedBorderColor = IslandActionBlue,
+        focusedBorderColor = IslandCreditSky,
         unfocusedBorderColor = IslandBorder,
-        focusedLabelColor = IslandActionBlue,
+        focusedLabelColor = IslandCreditSky,
         unfocusedLabelColor = IslandMuted,
-        cursorColor = IslandActionBlue,
-        focusedPrefixColor = IslandActionBlue,
+        cursorColor = IslandCreditSky,
+        focusedPrefixColor = IslandCreditSky,
         unfocusedPrefixColor = IslandMuted,
         focusedContainerColor = IslandSurface,
         unfocusedContainerColor = IslandSurface,
@@ -564,7 +593,7 @@ private fun IslandPromptHost(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.42f))
+            .background(Color(0xFF0A0E17).copy(alpha = 0.44f))
             .clickable(
                 indication = null,
                 interactionSource = remember { MutableInteractionSource() },
@@ -599,22 +628,27 @@ private fun IslandPromptHost(
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .shadow(
+                                elevation = 16.dp,
+                                shape = RoundedCornerShape(IslandGeometry.HeroOuter),
+                                ambientColor = IslandShadow.copy(alpha = 0.18f),
+                                spotColor = IslandShadow.copy(alpha = 0.16f),
+                            )
                             .animateContentSize()
                             .clickable(
                                 indication = null,
                                 interactionSource = remember { MutableInteractionSource() },
                                 onClick = {},
                             ),
-                        shape = RoundedCornerShape(30.dp),
+                        shape = RoundedCornerShape(IslandGeometry.HeroOuter),
                         color = IslandBg,
                         border = BorderStroke(1.dp, IslandBorder),
-                        shadowElevation = 18.dp,
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .verticalScroll(rememberScrollState())
-                                .padding(horizontal = 18.dp, vertical = 16.dp),
+                                .padding(IslandGeometry.HeroPadding),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             // ---- Header bar ----
@@ -630,12 +664,12 @@ private fun IslandPromptHost(
                                     Box(
                                         modifier = Modifier
                                             .size(22.dp)
-                                            .background(IslandActionBlue, RoundedCornerShape(7.dp)),
+                                            .background(IslandActionCobalt, RoundedCornerShape(7.dp)),
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Text(
                                             text = "N",
-                                            color = Color.White,
+                                            color = IslandInk,
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Black,
                                         )
@@ -658,28 +692,28 @@ private fun IslandPromptHost(
 
                                 val (badgeColor, badgeBg, badgeText) = when {
                                     type == TransactionType.INCOME -> Triple(
-                                        IslandConfirmGreen,
-                                        Color(0xFF102A1B),
+                                        IslandConfirmSage,
+                                        Color(0xFF152923),
                                         "Income",
                                     )
                                     paymentMethod == PaymentMethod.CREDIT_CARD -> Triple(
                                         IslandCreditSky,
-                                        Color(0xFF122138),
-                                        if (cardLast4 != null) "Credit ·•$cardLast4" else "Credit Card",
+                                        Color(0xFF192438),
+                                        if (cardLast4 != null) "Credit · $cardLast4" else "Credit Card",
                                     )
                                     paymentMethod == PaymentMethod.DEBIT_CARD -> Triple(
                                         IslandDebitCoral,
-                                        Color(0xFF2D1517),
-                                        if (cardLast4 != null) "Debit ·•$cardLast4" else "Debit Card",
+                                        Color(0xFF2B1A1E),
+                                        if (cardLast4 != null) "Debit · $cardLast4" else "Debit Card",
                                     )
                                     needsPaymentMethod -> Triple(
                                         IslandAmber,
-                                        Color(0xFF2C210F),
-                                        if (cardLast4 != null) "Card? ·•$cardLast4" else "Select Card",
+                                        Color(0xFF2B2316),
+                                        if (cardLast4 != null) "Card? · $cardLast4" else "Select Card",
                                     )
                                     else -> Triple(
                                         IslandDebitCoral,
-                                        Color(0xFF2B1417),
+                                        Color(0xFF2B1A1E),
                                         "Expense",
                                     )
                                 }
@@ -712,7 +746,7 @@ private fun IslandPromptHost(
                             if (editingId == null && !isSmsPrompt && lastQuickTx != null && withinOneMinuteWindow) {
                                 val lastCat = catalog.category(lastQuickTx.categoryId)
                                 Surface(
-                                    shape = RoundedCornerShape(14.dp),
+                                    shape = RoundedCornerShape(IslandGeometry.HeroInner),
                                     color = IslandSurface,
                                     border = BorderStroke(1.dp, IslandBorder),
                                 ) {
@@ -723,7 +757,7 @@ private fun IslandPromptHost(
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         Text(
-                                            text = "Last: ${Money.editable(lastQuickTx.amount)} · ${lastCat.displayName}",
+                                            text = "Last: ${Money.format(lastQuickTx.amount, currency)} · ${lastCat.displayName}",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = IslandMuted,
                                             modifier = Modifier.weight(1f),
@@ -772,7 +806,7 @@ private fun IslandPromptHost(
                                     },
                                     singleLine = true,
                                     colors = darkTextColors,
-                                    shape = RoundedCornerShape(16.dp),
+                                    shape = RoundedCornerShape(IslandGeometry.HeroInner),
                                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                                     keyboardActions = KeyboardActions(onDone = { submit() }),
                                     modifier = Modifier.fillMaxWidth(),
@@ -794,7 +828,7 @@ private fun IslandPromptHost(
                             if (!editingAmountInline && prefillAmount != null) {
                                 val parsedNow = Money.parse(amountText) ?: prefillAmount
                                 Text(
-                                    text = Money.format(parsedNow, currency),
+                                    text = Money.formatStyledWithColor(parsedNow, currency, IslandInk),
                                     style = TextStyle(
                                         fontFamily = FontFamily.Monospace,
                                         fontWeight = FontWeight.Black,
@@ -834,7 +868,7 @@ private fun IslandPromptHost(
                                         fontFeatureSettings = "tnum",
                                     ),
                                     colors = darkTextColors,
-                                    shape = RoundedCornerShape(16.dp),
+                                    shape = RoundedCornerShape(IslandGeometry.HeroInner),
                                     isError = error != null && (Money.parse(amountText) ?: 0.0) <= 0.0,
                                     keyboardOptions = KeyboardOptions(
                                         keyboardType = KeyboardType.Decimal,
@@ -894,10 +928,10 @@ private fun IslandPromptHost(
                                             overflow = TextOverflow.Ellipsis,
                                         )
                                         Icon(
-                                            imageVector = if (showCategoryPicker) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                                            imageVector = if (showCategoryPicker) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
                                             contentDescription = "Choose category",
                                             tint = IslandMuted,
-                                            modifier = Modifier.size(16.dp),
+                                            modifier = Modifier.size(IslandGeometry.IconCompact),
                                         )
                                     }
                                 }
@@ -917,7 +951,7 @@ private fun IslandPromptHost(
                                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                                     ) {
                                         Icon(
-                                            Icons.Filled.Schedule,
+                                            Icons.Rounded.Schedule,
                                             contentDescription = null,
                                             tint = IslandMuted,
                                             modifier = Modifier.size(14.dp),
@@ -944,15 +978,16 @@ private fun IslandPromptHost(
                                         val isFav = category.id in favSet
                                         Surface(
                                             shape = RoundedCornerShape(50),
-                                            color = if (selected) Color(0xFF162540) else IslandSurface,
+                                            color = if (selected) Color(0xFF1E2B44) else IslandSurface,
                                             border = BorderStroke(
                                                 1.dp,
-                                                if (selected) IslandActionBlue else IslandBorder,
+                                                if (selected) IslandCreditSky else IslandBorder,
                                             ),
                                             modifier = Modifier
                                                 .clip(RoundedCornerShape(50))
                                                 .combinedClickable(
                                                     onClick = {
+                                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                         selectedCategoryId = category.id
                                                         categoryManuallySelected = true
                                                     },
@@ -972,7 +1007,7 @@ private fun IslandPromptHost(
                                                 CategoryBadge(category, size = 18.dp)
                                                 if (isFav) {
                                                     Icon(
-                                                        Icons.Filled.Star,
+                                                        Icons.Rounded.Star,
                                                         contentDescription = "Favourite",
                                                         tint = IslandCreditSky,
                                                         modifier = Modifier.size(12.dp),
@@ -993,7 +1028,7 @@ private fun IslandPromptHost(
                             // ---- Debit Card / Credit Card / Other selector ----
                             if (type == TransactionType.EXPENSE) {
                                 Surface(
-                                    shape = RoundedCornerShape(16.dp),
+                                    shape = RoundedCornerShape(IslandGeometry.HeroInner),
                                     color = IslandSurface,
                                     border = BorderStroke(
                                         1.dp,
@@ -1001,13 +1036,13 @@ private fun IslandPromptHost(
                                     ),
                                 ) {
                                     Column(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                        modifier = Modifier.padding(12.dp),
                                         verticalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
                                         Text(
                                             text = when {
                                                 needsPaymentMethod && cardLast4 != null && !cardRuleKey.isNullOrBlank() ->
-                                                    "Which card is ••$cardLast4? IN N OUT will remember next time"
+                                                    "Which card is $cardLast4? IN N OUT will remember next time"
                                                 needsPaymentMethod ->
                                                     "Which card was used? IN N OUT will learn from this"
                                                 else -> "Payment source (tap to switch)"
@@ -1024,6 +1059,7 @@ private fun IslandPromptHost(
                                                 dotColor = IslandDebitCoral,
                                                 selected = paymentMethod == PaymentMethod.DEBIT_CARD && cardPickedExplicitly,
                                                 onClick = {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                     paymentMethodKey = PaymentMethod.DEBIT_CARD.key
                                                     cardPickedExplicitly = true
                                                     error = null
@@ -1034,6 +1070,7 @@ private fun IslandPromptHost(
                                                 dotColor = IslandCreditSky,
                                                 selected = paymentMethod == PaymentMethod.CREDIT_CARD && cardPickedExplicitly,
                                                 onClick = {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                     paymentMethodKey = PaymentMethod.CREDIT_CARD.key
                                                     cardPickedExplicitly = true
                                                     error = null
@@ -1044,10 +1081,23 @@ private fun IslandPromptHost(
                                                 dotColor = IslandMuted,
                                                 selected = paymentMethod == PaymentMethod.UNSPECIFIED && (!needsPaymentMethod || cardPickedExplicitly),
                                                 onClick = {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                     paymentMethodKey = PaymentMethod.UNSPECIFIED.key
                                                     cardPickedExplicitly = true
                                                     error = null
                                                 },
+                                            )
+                                        }
+                                        if (needsPaymentMethod && !cardLast4.isNullOrBlank() && cardPickedExplicitly && paymentMethod != PaymentMethod.UNSPECIFIED) {
+                                            OutlinedTextField(
+                                                value = cardNicknameText,
+                                                onValueChange = { cardNicknameText = it },
+                                                label = { Text("Card nickname (optional)") },
+                                                placeholder = { Text("e.g. HDFC Millennia", color = IslandMuted) },
+                                                singleLine = true,
+                                                colors = darkTextColors,
+                                                shape = RoundedCornerShape(10.dp),
+                                                modifier = Modifier.fillMaxWidth(),
                                             )
                                         }
                                     }
@@ -1057,8 +1107,8 @@ private fun IslandPromptHost(
                             // ---- Quoted SMS message card ----
                             if (!smsBody.isNullOrBlank()) {
                                 Surface(
-                                    shape = RoundedCornerShape(16.dp),
-                                    color = Color(0xFF14161A),
+                                    shape = RoundedCornerShape(IslandGeometry.HeroInner),
+                                    color = Color(0xFF151B25),
                                     border = BorderStroke(1.dp, IslandBorder),
                                 ) {
                                     Column(
@@ -1073,8 +1123,8 @@ private fun IslandPromptHost(
                                         ) {
                                             Box(
                                                 modifier = Modifier
-                                                    .size(9.dp)
-                                                    .background(IslandCreditSky, RoundedCornerShape(3.dp)),
+                                                    .size(8.dp)
+                                                    .background(IslandCreditSky, CircleShape),
                                             )
                                             Text(
                                                 text = "Message from ${smsSender ?: sourceLabel ?: "SMS"}",
@@ -1088,7 +1138,7 @@ private fun IslandPromptHost(
                                                 fontFamily = FontFamily.Monospace,
                                                 fontSize = 12.sp,
                                                 lineHeight = 16.sp,
-                                                color = Color(0xFFD5DCE2),
+                                                color = Color(0xFFD5DCE8),
                                             ),
                                             maxLines = 4,
                                             overflow = TextOverflow.Ellipsis,
@@ -1110,11 +1160,11 @@ private fun IslandPromptHost(
                                 when {
                                     needsPaymentMethod && cardLast4 != null &&
                                         (paymentMethod == PaymentMethod.DEBIT_CARD || paymentMethod == PaymentMethod.CREDIT_CARD) ->
-                                        "Will auto-tag ••$cardLast4 as ${paymentMethod.displayName} next time"
+                                        "Will auto-tag card $cardLast4 as ${paymentMethod.displayName} next time"
                                     matchCount >= 1 ->
-                                        "Logged ${itemText.trim()} ${matchCount + 1}× this month"
+                                        "Logged ${itemText.trim()} ${matchCount + 1} times this month"
                                     else ->
-                                        "Category auto-matched · tap or hold to adjust"
+                                        "Category auto-matched · press and hold to edit"
                                 }
                             }
                             Row(
@@ -1122,7 +1172,7 @@ private fun IslandPromptHost(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 Icon(
-                                    Icons.Filled.AutoAwesome,
+                                    Icons.Rounded.AutoAwesome,
                                     contentDescription = null,
                                     tint = IslandCreditSky,
                                     modifier = Modifier.size(14.dp),
@@ -1152,7 +1202,7 @@ private fun IslandPromptHost(
                                     onClick = onDismiss,
                                     shape = RoundedCornerShape(50),
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = Color(0xFF1D2025),
+                                        containerColor = IslandSurface,
                                         contentColor = IslandInk,
                                     ),
                                     contentPadding = PaddingValues(vertical = 13.dp),
@@ -1168,16 +1218,16 @@ private fun IslandPromptHost(
                                     onClick = ::submit,
                                     shape = RoundedCornerShape(50),
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = IslandActionBlue,
-                                        contentColor = Color.White,
+                                        containerColor = IslandActionCobalt,
+                                        contentColor = IslandInk,
                                     ),
                                     contentPadding = PaddingValues(vertical = 13.dp),
                                     modifier = Modifier.weight(1f),
                                 ) {
                                     Icon(
-                                        Icons.Filled.Check,
+                                        Icons.Rounded.Check,
                                         contentDescription = null,
-                                        modifier = Modifier.size(16.dp),
+                                        modifier = Modifier.size(IslandGeometry.IconCompact),
                                     )
                                     Text(
                                         text = when {
@@ -1196,7 +1246,7 @@ private fun IslandPromptHost(
                     Text(
                         text = "Press and hold amount, item, or category to edit",
                         style = MaterialTheme.typography.labelMedium,
-                        color = Color.White.copy(alpha = 0.72f),
+                        color = IslandInk.copy(alpha = 0.72f),
                     )
                 }
             }
@@ -1309,12 +1359,17 @@ private fun ConfirmedIslandPill(
     onUndo: () -> Unit,
 ) {
     Surface(
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(IslandGeometry.HeroOuter),
         color = IslandBg,
         border = BorderStroke(1.dp, IslandBorder),
-        shadowElevation = 16.dp,
         modifier = Modifier
             .fillMaxWidth()
+            .shadow(
+                elevation = 14.dp,
+                shape = RoundedCornerShape(IslandGeometry.HeroOuter),
+                ambientColor = IslandShadow.copy(alpha = 0.18f),
+                spotColor = IslandShadow.copy(alpha = 0.16f),
+            )
             .clickable(
                 indication = null,
                 interactionSource = remember { MutableInteractionSource() },
@@ -1331,13 +1386,13 @@ private fun ConfirmedIslandPill(
             Box(
                 modifier = Modifier
                     .size(34.dp)
-                    .background(IslandConfirmGreen, CircleShape),
+                    .background(IslandConfirmSage, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    Icons.Filled.Check,
+                    Icons.Rounded.Check,
                     contentDescription = null,
-                    tint = Color(0xFF07140D),
+                    tint = Color(0xFF0E1B16),
                     modifier = Modifier.size(18.dp),
                 )
             }
@@ -1353,12 +1408,16 @@ private fun ConfirmedIslandPill(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                val styledAmt = Money.formatStyledWithColor(info.transaction.amount, currency, IslandMuted)
                 val methodSuffix = if (info.transaction.paymentMethod != PaymentMethod.UNSPECIFIED) {
                     " · ${info.transaction.paymentMethod.displayName}"
                 } else ""
                 val budgetSuffix = info.budgetPercentLabel?.let { " · $it" }.orEmpty()
                 Text(
-                    text = "${Money.format(info.transaction.amount, currency)}$methodSuffix$budgetSuffix",
+                    text = AnnotatedString.Builder().apply {
+                        append(styledAmt)
+                        append("$methodSuffix$budgetSuffix")
+                    }.toAnnotatedString(),
                     style = MaterialTheme.typography.bodySmall,
                     color = IslandMuted,
                     maxLines = 1,
@@ -1371,14 +1430,15 @@ private fun ConfirmedIslandPill(
                             .fillMaxWidth()
                             .height(4.dp)
                             .clip(RoundedCornerShape(4.dp)),
-                        color = IslandActionBlue,
-                        trackColor = Color(0xFF23282E),
+                        color = IslandActionCobalt,
+                        trackColor = IslandSurface,
                     )
                 }
             }
             Surface(
                 shape = RoundedCornerShape(50),
-                color = Color(0xFF1B2330),
+                color = IslandSurface,
+                border = BorderStroke(1.dp, IslandBorder),
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
                     .clickable(onClick = onUndo),

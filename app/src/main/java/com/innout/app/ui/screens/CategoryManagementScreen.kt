@@ -18,13 +18,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Restore
-import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
@@ -79,14 +79,14 @@ fun CategoryManagementScreen(vm: MainViewModel, onBack: () -> Unit) {
                 title = { Text("Categories") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
                     }
                 },
             )
         },
         floatingActionButton = {
             FloatingActionButton(onClick = { editor = EditorTarget.New }) {
-                Icon(Icons.Filled.Add, contentDescription = "Add category")
+                Icon(Icons.Rounded.Add, contentDescription = "Add category")
             }
         },
     ) { padding ->
@@ -121,18 +121,18 @@ fun CategoryManagementScreen(vm: MainViewModel, onBack: () -> Unit) {
                         IconButton(
                             onClick = { vm.updateCatalog { it.moving(category.id, -1) } },
                             enabled = index > 0,
-                        ) { Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Move up") }
+                        ) { Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = "Move up") }
                         IconButton(
                             onClick = { vm.updateCatalog { it.moving(category.id, 1) } },
                             enabled = index < visible.lastIndex,
-                        ) { Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Move down") }
+                        ) { Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Move down") }
                         IconButton(onClick = { editor = EditorTarget.Existing(category.id) }) {
-                            Icon(Icons.Filled.Edit, contentDescription = "Edit")
+                            Icon(Icons.Rounded.Edit, contentDescription = "Edit")
                         }
                         IconButton(
                             onClick = { vm.updateCatalog { it.hiding(category) } },
                             enabled = visible.size > 1,
-                        ) { Icon(Icons.Filled.VisibilityOff, contentDescription = "Hide") }
+                        ) { Icon(Icons.Rounded.VisibilityOff, contentDescription = "Hide") }
                     }
                 }
             }
@@ -155,7 +155,7 @@ fun CategoryManagementScreen(vm: MainViewModel, onBack: () -> Unit) {
                                 modifier = Modifier.weight(1f),
                             )
                             TextButton(onClick = { vm.updateCatalog { it.restoring(category) } }) {
-                                Icon(Icons.Filled.Restore, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Icon(Icons.Rounded.Restore, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Text("  Restore")
                             }
                         }

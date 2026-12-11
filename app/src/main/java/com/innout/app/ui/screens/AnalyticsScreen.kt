@@ -19,9 +19,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -52,6 +52,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -71,9 +72,11 @@ import com.innout.app.ui.components.CategoryBadge
 import com.innout.app.ui.components.DonutChart
 import com.innout.app.ui.components.DonutSlice
 import com.innout.app.ui.components.EmptyNote
+import com.innout.app.ui.components.IslandGeometry
 import com.innout.app.ui.components.LineChart
 import com.innout.app.ui.components.MonthSwitcher
 import com.innout.app.ui.components.SectionCard
+import com.innout.app.ui.components.softIslandShadow
 import com.innout.app.ui.theme.InNOutColors
 import com.innout.app.ui.theme.InNOutTheme
 import com.innout.app.ui.theme.parseHexColor
@@ -92,6 +95,7 @@ fun AnalyticsScreen(vm: MainViewModel) {
     val month by vm.analyticsMonth.collectAsStateWithLifecycle()
     val catalog by vm.catalog.collectAsStateWithLifecycle()
     val currency by vm.currency.collectAsStateWithLifecycle()
+    val masked by vm.maskAppAmounts.collectAsStateWithLifecycle()
     var tabIndex by rememberSaveable { mutableStateOf(0) }
     val tabs = AnalyticsTab.entries
     val now = YearMonth.now()
@@ -121,7 +125,7 @@ fun AnalyticsScreen(vm: MainViewModel) {
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 when (tabs[tabIndex]) {
-                    AnalyticsTab.OVERVIEW -> OverviewTab(state, catalog, currency)
+                    AnalyticsTab.OVERVIEW -> OverviewTab(state, catalog, currency, masked)
                     AnalyticsTab.TRENDS -> TrendsTab(state, catalog, currency)
                     AnalyticsTab.INSIGHTS -> InsightsTab(state, catalog, currency)
                     AnalyticsTab.BUDGET -> BudgetTab(state, catalog, currency, vm)
@@ -134,28 +138,57 @@ fun AnalyticsScreen(vm: MainViewModel) {
 // ---------------------------------------------------------------- Overview
 
 @Composable
-private fun OverviewTab(state: AnalyticsState, catalog: CategoryCatalog, currency: String) {
+private fun OverviewTab(state: AnalyticsState, catalog: CategoryCatalog, currency: String, masked: Boolean) {
     val colors = InNOutTheme.colors
     val budgetPercent = if (state.budget > 0) minOf(100.0, state.totalSpent / state.budget * 100) else 0.0
+    val defaultInk = MaterialTheme.colorScheme.onSurface
 
     val cards = listOf(
-        SummaryCardData("Total Spent", Money.format(state.totalSpent, currency), "money", colors.blue),
-        SummaryCardData("Income", Money.format(state.totalIncome, currency), "arrow_down", colors.green),
-        SummaryCardData("Net", Money.format(state.netCashflow, currency), "net", if (state.netCashflow >= 0) colors.green else colors.red),
-        SummaryCardData("Daily Average", Money.format(state.averageDailySpend, currency), "schedule", colors.green),
+        SummaryCardData(
+            "Total Spent",
+            if (masked) AnnotatedString("••••") else Money.formatStyledWithColor(state.totalSpent, currency, defaultInk),
+            "money",
+            colors.blue,
+        ),
+        SummaryCardData(
+            "Income",
+            if (masked) AnnotatedString("••••") else Money.formatStyledWithColor(state.totalIncome, currency, colors.green),
+            "arrow_down",
+            colors.green,
+            valueColor = colors.green,
+        ),
+        SummaryCardData(
+            "Net",
+            if (masked) AnnotatedString("••••") else Money.formatStyledWithColor(state.netCashflow, currency, if (state.netCashflow >= 0) colors.green else colors.red),
+            "net",
+            if (state.netCashflow >= 0) colors.green else colors.red,
+            valueColor = if (state.netCashflow >= 0) colors.green else colors.red,
+        ),
+        SummaryCardData(
+            "Daily Average",
+            if (masked) AnnotatedString("••••") else Money.formatStyledWithColor(state.averageDailySpend, currency, defaultInk),
+            "schedule",
+            colors.green,
+        ),
         if (state.budget > 0) {
+            val budgetTone = if (budgetPercent >= 90) colors.red else if (budgetPercent >= 75) colors.orange else colors.blue
             SummaryCardData(
-                "Budget Used", "${budgetPercent.toInt()}%", "pie",
-                if (budgetPercent >= 90) colors.red else if (budgetPercent >= 75) colors.orange else colors.blue,
-                valueColor = if (budgetPercent >= 90) colors.red else if (budgetPercent >= 75) colors.orange else null,
+                "Budget Used", AnnotatedString("${budgetPercent.toInt()}%"), "pie",
+                budgetTone,
+                valueColor = budgetTone,
             )
         } else {
-            SummaryCardData("Budget", "Not Set", "pie", Color.Gray, valueColor = Color.Gray)
+            SummaryCardData("Budget", AnnotatedString("Not Set"), "pie", MaterialTheme.colorScheme.outline, valueColor = MaterialTheme.colorScheme.onSurfaceVariant)
         },
         if (state.budget > 0 && state.daysRemainingInMonth > 0) {
-            SummaryCardData("Per Day Left", Money.format(state.budgetRemainingPerDay, currency), "schedule", colors.purple)
+            SummaryCardData(
+                "Per Day Left",
+                if (masked) AnnotatedString("••••") else Money.formatStyledWithColor(state.budgetRemainingPerDay, currency, defaultInk),
+                "schedule",
+                colors.purple,
+            )
         } else {
-            SummaryCardData("Days Left", "${state.daysRemainingInMonth} days", "calendar", colors.purple)
+            SummaryCardData("Days Left", AnnotatedString("${state.daysRemainingInMonth} days"), "calendar", colors.purple)
         },
     )
     cards.chunked(2).forEach { pair ->
@@ -181,7 +214,7 @@ private fun OverviewTab(state: AnalyticsState, catalog: CategoryCatalog, currenc
                             Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                         }
                         Text(
-                            "${Money.format(amount, currency)} · $pct%",
+                            text = if (masked) AnnotatedString("•••• · $pct%") else Money.formatStyledWithColor(amount, currency, defaultInk),
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold,
                         )
@@ -192,6 +225,32 @@ private fun OverviewTab(state: AnalyticsState, catalog: CategoryCatalog, currenc
                         color = barColor,
                         trackColor = MaterialTheme.colorScheme.surfaceVariant,
                     )
+                }
+            }
+        }
+    }
+
+    if (state.topMerchants.isNotEmpty()) {
+        SectionCard(title = "Top Merchants") {
+            state.topMerchants.forEachIndexed { index, merchant ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(merchant.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("${merchant.count} transaction${if (merchant.count == 1) "" else "s"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text(
+                        text = if (masked) AnnotatedString("••••") else Money.formatStyledWithColor(merchant.totalAmount, currency, defaultInk),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = defaultInk,
+                    )
+                }
+                if (index != state.topMerchants.lastIndex) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
             }
         }
@@ -250,7 +309,7 @@ private fun OverviewTab(state: AnalyticsState, catalog: CategoryCatalog, currenc
 
 private data class SummaryCardData(
     val title: String,
-    val value: String,
+    val value: AnnotatedString,
     val iconKey: String,
     val iconColor: Color,
     val valueColor: Color? = null,
@@ -258,14 +317,18 @@ private data class SummaryCardData(
 
 @Composable
 private fun SummaryCard(data: SummaryCardData, modifier: Modifier = Modifier) {
+    val colors = InNOutTheme.colors
+    val ink = data.valueColor ?: MaterialTheme.colorScheme.onSurface
     Card(
-        modifier = modifier.height(104.dp),
-        shape = RoundedCornerShape(18.dp),
+        modifier = modifier
+            .height(104.dp)
+            .softIslandShadow(IslandGeometry.CardOuter, colors.softShadow, colors.isDark, elevation = 8.dp),
+        shape = RoundedCornerShape(IslandGeometry.CardOuter),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
-        Column(modifier = Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
+        Column(modifier = Modifier.fillMaxSize().padding(IslandGeometry.CardPadding), verticalArrangement = Arrangement.SpaceBetween) {
             Row(verticalAlignment = Alignment.Top) {
                 AppIcon(data.iconKey, modifier = Modifier.size(18.dp), tint = data.iconColor)
                 Text(
@@ -280,7 +343,7 @@ private fun SummaryCard(data: SummaryCardData, modifier: Modifier = Modifier) {
                 data.value,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
-                color = data.valueColor ?: MaterialTheme.colorScheme.onSurface,
+                color = ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -316,7 +379,7 @@ private fun TrendsTab(state: AnalyticsState, catalog: CategoryCatalog, currency:
                 val change = (last.amount - first.amount) / first.amount * 100
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        if (change >= 0) Icons.Filled.ArrowUpward else Icons.Filled.ArrowDownward,
+                        if (change >= 0) Icons.Rounded.ArrowUpward else Icons.Rounded.ArrowDownward,
                         contentDescription = null,
                         tint = if (change >= 0) colors.red else colors.green,
                         modifier = Modifier.size(16.dp),
@@ -345,7 +408,7 @@ private fun TrendsTab(state: AnalyticsState, catalog: CategoryCatalog, currency:
                     Dot(parseHexColor(category.colorHex))
                     Text(category.displayName, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 8.dp).weight(1f))
                     Icon(
-                        if (trend.isIncreasing) Icons.Filled.ArrowUpward else Icons.Filled.ArrowDownward,
+                        if (trend.isIncreasing) Icons.Rounded.ArrowUpward else Icons.Rounded.ArrowDownward,
                         contentDescription = null,
                         tint = if (trend.isIncreasing) colors.red else colors.green,
                         modifier = Modifier.size(14.dp),
@@ -578,7 +641,7 @@ private fun BudgetTab(state: AnalyticsState, catalog: CategoryCatalog, currency:
                     categoryDialogTarget = defaultId to existing
                 },
             ) {
-                Icon(Icons.Filled.Add, contentDescription = null)
+                Icon(Icons.Rounded.Add, contentDescription = null)
                 Text("Set", modifier = Modifier.padding(start = 4.dp))
             }
         }

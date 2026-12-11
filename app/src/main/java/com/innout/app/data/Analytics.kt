@@ -20,6 +20,8 @@ data class DailySpending(val date: LocalDate, val amount: Double) {
     val dayOfMonth: Int get() = date.dayOfMonth
 }
 
+data class MerchantStat(val name: String, val count: Int, val totalAmount: Double)
+
 data class MonthlyTrend(val month: Int, val year: Int, val amount: Double) {
     val monthName: String
         get() = java.time.Month.of(month).getDisplayName(TextStyle.SHORT, Locale.getDefault())
@@ -43,6 +45,7 @@ data class AnalyticsState(
     val debitCount: Int = 0,
     val creditCount: Int = 0,
     val unspecifiedCount: Int = 0,
+    val topMerchants: List<MerchantStat> = emptyList(),
     val spendingByCategory: Map<String, Double>,
     val incomeByCategory: Map<String, Double>,
     val dailySpending: List<DailySpending>,
@@ -115,6 +118,12 @@ object AnalyticsCalculator {
         val debitSpent = debitExpenses.sumOf { it.amount }
         val creditSpent = creditExpenses.sumOf { it.amount }
         val unspecifiedSpent = unspecifiedExpenses.sumOf { it.amount }
+        val topMerchants = expenses
+            .groupBy { it.title.trim().ifEmpty { categoryName(it.categoryId) } }
+            .entries
+            .map { (name, items) -> MerchantStat(name = name, count = items.size, totalAmount = items.sumOf { it.amount }) }
+            .sortedByDescending { it.totalAmount }
+            .take(5)
         val spendingByCategory = totalsByCategory(expenses)
         val incomeByCategory = totalsByCategory(incomes)
         val biggest = spendingByCategory.maxByOrNull { it.value }?.let { it.key to it.value }
@@ -194,6 +203,7 @@ object AnalyticsCalculator {
             debitCount = debitExpenses.size,
             creditCount = creditExpenses.size,
             unspecifiedCount = unspecifiedExpenses.size,
+            topMerchants = topMerchants,
             spendingByCategory = spendingByCategory,
             incomeByCategory = incomeByCategory,
             dailySpending = daily,

@@ -11,10 +11,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.PieChart
-import androidx.compose.material.icons.filled.Receipt
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.PieChart
+import androidx.compose.material.icons.rounded.Receipt
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -73,10 +73,10 @@ private object Routes {
 private data class Tab(val route: String, val label: String, val icon: ImageVector)
 
 private val tabs = listOf(
-    Tab(Routes.HOME, "Home", Icons.Filled.Home),
-    Tab(Routes.ANALYTICS, "Analytics", Icons.Filled.PieChart),
-    Tab(Routes.TRANSACTIONS, "Transactions", Icons.Filled.Receipt),
-    Tab(Routes.SETTINGS, "Settings", Icons.Filled.Settings),
+    Tab(Routes.HOME, "Home", Icons.Rounded.Home),
+    Tab(Routes.ANALYTICS, "Analytics", Icons.Rounded.PieChart),
+    Tab(Routes.TRANSACTIONS, "Transactions", Icons.Rounded.Receipt),
+    Tab(Routes.SETTINGS, "Settings", Icons.Rounded.Settings),
 )
 
 /**

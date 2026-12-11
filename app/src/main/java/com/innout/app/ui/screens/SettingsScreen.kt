@@ -20,8 +20,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -72,9 +73,11 @@ import com.innout.app.data.availableCurrencies
 import com.innout.app.security.BiometricLock
 import com.innout.app.shake.ShakeSensitivity
 import com.innout.app.shake.ShakeService
+import com.innout.app.smart.TransactionTextParser
 import com.innout.app.ui.components.CategoryBadge
 import com.innout.app.ui.components.MonthSwitcher
 import com.innout.app.ui.components.SectionCard
+import com.innout.app.util.Money
 import java.time.Instant
 import java.time.LocalTime
 import java.time.YearMonth
@@ -99,6 +102,8 @@ fun SettingsScreen(
     val shakeSensitivity by vm.shakeSensitivity.collectAsStateWithLifecycle()
     val biometricLockEnabled by vm.biometricLockEnabled.collectAsStateWithLifecycle()
     val maskWidgetAmounts by vm.maskWidgetAmounts.collectAsStateWithLifecycle()
+    val maskAppAmounts by vm.maskAppAmounts.collectAsStateWithLifecycle()
+    val cardNicknames by vm.cardNicknames.collectAsStateWithLifecycle()
     val autoBackupTreeUri by vm.autoBackupTreeUri.collectAsStateWithLifecycle()
     val autoBackupSchedule by vm.autoBackupSchedule.collectAsStateWithLifecycle()
     val lastAutoBackupMillis by vm.lastAutoBackupMillis.collectAsStateWithLifecycle()
@@ -126,6 +131,8 @@ fun SettingsScreen(
     var showLearnedRulesDialog by remember { mutableStateOf(false) }
     var showLearnedCardRulesDialog by remember { mutableStateOf(false) }
     var showUpdateSourceDialog by remember { mutableStateOf(false) }
+    var showSmsTesterDialog by remember { mutableStateOf(false) }
+    var editingNicknameLast4 by remember { mutableStateOf<String?>(null) }
 
     val smsPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -368,6 +375,25 @@ fun SettingsScreen(
                         onCheckedChange = vm::setMaskWidgetAmounts,
                     )
                 }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text("Hide amounts in app", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            "Mask spending & balance totals across Home, Transactions, and Analytics (••••)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = maskAppAmounts,
+                        onCheckedChange = vm::setMaskAppAmounts,
+                    )
+                }
             }
 
             SectionCard(title = "Quick add") {
@@ -458,7 +484,7 @@ fun SettingsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null)
                 }
 
                 Row(
@@ -628,7 +654,7 @@ fun SettingsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null)
                 }
 
                 Row(
@@ -646,7 +672,7 @@ fun SettingsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null)
                 }
 
                 Row(
@@ -664,7 +690,25 @@ fun SettingsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null)
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showSmsTesterDialog = true },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Test SMS parsing", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            "Paste any bank SMS to preview amount, merchant, category, and card",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null)
                 }
             }
 
@@ -793,7 +837,7 @@ fun SettingsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null)
                 }
             }
 
@@ -822,7 +866,7 @@ fun SettingsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null)
                 }
                 OutlinedButton(
                     onClick = { vm.checkForUpdates(manual = true) },
@@ -1065,8 +1109,11 @@ fun SettingsScreen(
                         modifier = Modifier.verticalScroll(rememberScrollState()),
                     ) {
                         learnedPaymentRules.entries.sortedBy { it.key }.forEach { (ruleKey, methodKey) ->
+                            val last4 = ruleKey.removePrefix("card:").takeIf { ruleKey.startsWith("card:") }
+                            val nickname = last4?.let { cardNicknames[it] }
                             val friendlyKey = when {
-                                ruleKey.startsWith("card:") -> "Card ••${ruleKey.removePrefix("card:")}"
+                                last4 != null && !nickname.isNullOrBlank() -> "$nickname ($last4)"
+                                last4 != null -> "Card $last4"
                                 ruleKey.startsWith("sender:") -> "Sender: ${ruleKey.removePrefix("sender:").uppercase()}"
                                 ruleKey.startsWith("merchant:") -> "Merchant: ${ruleKey.removePrefix("merchant:")}"
                                 else -> ruleKey
@@ -1081,8 +1128,13 @@ fun SettingsScreen(
                                     style = MaterialTheme.typography.bodyMedium,
                                     modifier = Modifier.weight(1f),
                                 )
+                                if (last4 != null) {
+                                    IconButton(onClick = { editingNicknameLast4 = last4 }) {
+                                        Icon(Icons.Rounded.Edit, contentDescription = "Rename card")
+                                    }
+                                }
                                 IconButton(onClick = { vm.removeLearnedPaymentRule(ruleKey) }) {
-                                    Icon(Icons.Filled.Delete, contentDescription = "Delete rule")
+                                    Icon(Icons.Rounded.Delete, contentDescription = "Delete rule")
                                 }
                             }
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -1133,7 +1185,7 @@ fun SettingsScreen(
                                     modifier = Modifier.weight(1f),
                                 )
                                 IconButton(onClick = { vm.removeLearnedRule(keyword) }) {
-                                    Icon(Icons.Filled.Delete, contentDescription = "Delete rule")
+                                    Icon(Icons.Rounded.Delete, contentDescription = "Delete rule")
                                 }
                             }
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -1153,6 +1205,98 @@ fun SettingsScreen(
                         },
                     ) { Text("Clear all", color = MaterialTheme.colorScheme.error) }
                 }
+            },
+        )
+    }
+
+    editingNicknameLast4?.let { last4 ->
+        var nicknameInput by rememberSaveable(last4) { mutableStateOf(cardNicknames[last4].orEmpty()) }
+        AlertDialog(
+            onDismissRequest = { editingNicknameLast4 = null },
+            title = { Text("Nickname for Card $last4") },
+            text = {
+                OutlinedTextField(
+                    value = nicknameInput,
+                    onValueChange = { nicknameInput = it },
+                    label = { Text("Card name (optional)") },
+                    placeholder = { Text("e.g. HDFC Millennia") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        vm.setCardNickname(last4, nicknameInput)
+                        editingNicknameLast4 = null
+                    },
+                ) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingNicknameLast4 = null }) { Text("Cancel") }
+            },
+        )
+    }
+
+    if (showSmsTesterDialog) {
+        var sampleSms by rememberSaveable {
+            mutableStateOf("Spent Rs. 420.00 on HDFC Card XX4417 at Blue Bottle Coffee on 11-12-26.")
+        }
+        var sampleSender by rememberSaveable { mutableStateOf("HDFCBK") }
+        val preview = remember(sampleSms, sampleSender, learnedRules, learnedPaymentRules, catalog) {
+            TransactionTextParser.parseNotificationOrSms(
+                text = sampleSms,
+                sender = sampleSender.ifBlank { null },
+                learnedRules = learnedRules,
+                learnedPaymentRules = learnedPaymentRules,
+                catalog = catalog,
+            )
+        }
+        AlertDialog(
+            onDismissRequest = { showSmsTesterDialog = false },
+            title = { Text("Test SMS parsing") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = sampleSender,
+                        onValueChange = { sampleSender = it },
+                        label = { Text("Sender (optional)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = sampleSms,
+                        onValueChange = { sampleSms = it },
+                        label = { Text("SMS text") },
+                        minLines = 3,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (preview == null) {
+                        Text(
+                            "Not recognized as a bank/UPI transaction.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    } else {
+                        val catName = preview.categoryId?.let { catalog.category(it).displayName } ?: "Default category"
+                        val cardLabel = preview.paymentMethod?.displayName
+                            ?: if (preview.cardLast4 != null) "Unknown (will ask & learn ${preview.cardLast4})" else "Unknown (will ask)"
+                        Text(
+                            text = buildString {
+                                appendLine("Type: ${preview.type.displayName}")
+                                appendLine("Amount: ${Money.format(preview.amount, currency)}")
+                                appendLine("Title: ${preview.title}")
+                                appendLine("Category: $catName")
+                                append("Card: $cardLabel")
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showSmsTesterDialog = false }) { Text("Done") }
             },
         )
     }

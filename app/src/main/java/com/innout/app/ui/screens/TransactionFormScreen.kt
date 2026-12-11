@@ -19,12 +19,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DateRange
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
@@ -206,12 +206,12 @@ fun TransactionFormScreen(
             TopAppBar(
                 title = { Text(if (isEdit) "Edit Transaction" else "Add Transaction") },
                 navigationIcon = {
-                    IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = "Cancel") }
+                    IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, contentDescription = "Cancel") }
                 },
                 actions = {
                     if (isEdit) {
                         IconButton(onClick = { confirmDelete = true }) {
-                            Icon(Icons.Filled.Delete, contentDescription = "Delete")
+                            Icon(Icons.Rounded.Delete, contentDescription = "Delete")
                         }
                     } else {
                         IconButton(
@@ -228,7 +228,7 @@ fun TransactionFormScreen(
                                 }
                             },
                         ) {
-                            Icon(Icons.Filled.Mic, contentDescription = "Voice entry")
+                            Icon(Icons.Rounded.Mic, contentDescription = "Voice entry")
                         }
                         IconButton(
                             onClick = {
@@ -236,7 +236,7 @@ fun TransactionFormScreen(
                                 receiptLauncher.launch("image/*")
                             },
                         ) {
-                            Icon(Icons.Filled.CameraAlt, contentDescription = "Scan receipt")
+                            Icon(Icons.Rounded.CameraAlt, contentDescription = "Scan receipt")
                         }
                     }
                 },
@@ -346,7 +346,7 @@ fun TransactionFormScreen(
                         onClick = { showDatePicker = true },
                         modifier = Modifier.weight(1.3f),
                     ) {
-                        Icon(Icons.Filled.DateRange, contentDescription = null)
+                        Icon(Icons.Rounded.DateRange, contentDescription = null)
                         Text(
                             text = LocalDate.ofEpochDay(epochDay)
                                 .format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)),
@@ -357,7 +357,7 @@ fun TransactionFormScreen(
                         onClick = { showTimePicker = true },
                         modifier = Modifier.weight(1f),
                     ) {
-                        Icon(Icons.Filled.Schedule, contentDescription = null)
+                        Icon(Icons.Rounded.Schedule, contentDescription = null)
                         Text(
                             text = LocalTime.of(hour, minute)
                                 .format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)),

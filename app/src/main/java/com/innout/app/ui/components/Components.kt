@@ -13,8 +13,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -38,6 +39,36 @@ import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
 
+object IslandGeometry {
+    val CardOuter = 24.dp
+    val CardPadding = 14.dp
+    val CardInner = 10.dp // CardOuter - CardPadding
+
+    val HeroOuter = 28.dp
+    val HeroPadding = 16.dp
+    val HeroInner = 12.dp // HeroOuter - HeroPadding
+
+    val IconStandard = 20.dp
+    val IconCompact = 16.dp
+}
+
+/** Soft, spread-out tinted shadow (light mode) + concentric Island card geometry. */
+fun Modifier.softIslandShadow(
+    cornerRadius: Dp,
+    shadowColor: Color,
+    isDark: Boolean,
+    elevation: Dp = 10.dp,
+): Modifier = if (isDark) {
+    this
+} else {
+    this.shadow(
+        elevation = elevation,
+        shape = RoundedCornerShape(cornerRadius),
+        ambientColor = shadowColor.copy(alpha = 0.08f),
+        spotColor = shadowColor.copy(alpha = 0.07f),
+    )
+}
+
 /** The rounded Obsidian / Mist Island card every section sits in. */
 @Composable
 fun SectionCard(
@@ -45,14 +76,20 @@ fun SectionCard(
     title: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val colors = InNOutTheme.colors
     Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(26.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .softIslandShadow(IslandGeometry.CardOuter, colors.softShadow, colors.isDark, elevation = 10.dp),
+        shape = RoundedCornerShape(IslandGeometry.CardOuter),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
-        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(
+            modifier = Modifier.padding(IslandGeometry.CardPadding),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             if (title != null) Text(title, style = MaterialTheme.typography.titleMedium)
             content()
         }
@@ -60,24 +97,46 @@ fun SectionCard(
 }
 
 @Composable
+fun CategoryBadge(category: FinanceCategory, size: Dp = 30.dp, modifier: Modifier = Modifier) {
+    val base = parseHexColor(category.colorHex)
+    val isDark = InNOutTheme.colors.isDark
+    Box(
+        modifier = modifier
+            .size(size)
+            .background(
+                color = base.copy(alpha = if (isDark) 0.22f else 0.14f),
+                shape = RoundedCornerShape(size * 0.32f),
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        AppIcon(category.iconKey, modifier = Modifier.size(size * 0.56f), tint = base)
+    }
+}
+
+@Composable
 fun PaymentMethodBadge(
     paymentMethod: PaymentMethod,
     cardLast4: String? = null,
+    nickname: String? = null,
     modifier: Modifier = Modifier,
 ) {
     if (paymentMethod == PaymentMethod.UNSPECIFIED) return
     val colors = InNOutTheme.colors
     val dotColor = if (paymentMethod == PaymentMethod.DEBIT_CARD) colors.debitCoral else colors.creditBlue
-    val bgColor = dotColor.copy(alpha = if (colors.isDark) 0.16f else 0.11f)
+    val bgColor = dotColor.copy(alpha = if (colors.isDark) 0.15f else 0.10f)
     val label = buildString {
-        append(paymentMethod.shortLabel)
-        if (!cardLast4.isNullOrBlank()) append(" ·•$cardLast4")
+        if (!nickname.isNullOrBlank()) {
+            append(nickname)
+        } else {
+            append(paymentMethod.shortLabel)
+        }
+        if (!cardLast4.isNullOrBlank()) append(" $cardLast4")
     }
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(50),
         color = bgColor,
-        border = BorderStroke(0.8.dp, dotColor.copy(alpha = 0.45f)),
+        border = BorderStroke(0.8.dp, dotColor.copy(alpha = 0.40f)),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
@@ -100,18 +159,6 @@ fun PaymentMethodBadge(
 }
 
 @Composable
-fun CategoryBadge(category: FinanceCategory, size: Dp = 30.dp, modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier
-            .size(size)
-            .background(parseHexColor(category.colorHex), RoundedCornerShape(size * 0.27f)),
-        contentAlignment = Alignment.Center,
-    ) {
-        AppIcon(category.iconKey, modifier = Modifier.size(size * 0.58f), tint = Color.White)
-    }
-}
-
-@Composable
 fun EmptyNote(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
@@ -124,7 +171,7 @@ fun EmptyNote(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** "‹  March 2026  ›" — steps one month at a time. */
+/** "<  March 2026  >" — steps one month at a time. */
 @Composable
 fun MonthSwitcher(
     month: YearMonth,
@@ -142,7 +189,7 @@ fun MonthSwitcher(
             onClick = { onChange(month.minusMonths(1)) },
             enabled = earliest == null || month.isAfter(earliest),
         ) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Previous month")
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Previous month")
         }
         Text(
             text = "${month.month.getDisplayName(TextStyle.FULL, Locale.getDefault())} ${month.year}",
@@ -152,7 +199,7 @@ fun MonthSwitcher(
             onClick = { onChange(month.plusMonths(1)) },
             enabled = latest == null || month.isBefore(latest),
         ) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Next month")
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = "Next month")
         }
     }
 }

@@ -10,10 +10,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.DateRange
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -85,12 +85,12 @@ fun RecurringScreen(vm: MainViewModel, onBack: () -> Unit) {
                 title = { Text("Recurring Transactions") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
                     }
                 },
                 actions = {
                     IconButton(onClick = { creatingNew = true }) {
-                        Icon(Icons.Filled.Add, contentDescription = "Add recurring")
+                        Icon(Icons.Rounded.Add, contentDescription = "Add recurring")
                     }
                 },
             )
@@ -216,7 +216,7 @@ private fun RecurringRuleDialog(
                 Text(if (initial == null) "New Recurring Rule" else "Edit Recurring Rule")
                 if (onDelete != null) {
                     IconButton(onClick = onDelete) {
-                        Icon(Icons.Filled.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error)
+                        Icon(Icons.Rounded.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error)
                     }
                 }
             }
@@ -284,7 +284,7 @@ private fun RecurringRuleDialog(
                     }
                 }
                 OutlinedButton(onClick = { showDatePicker = true }, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Filled.DateRange, contentDescription = null)
+                    Icon(Icons.Rounded.DateRange, contentDescription = null)
                     Text(
                         "Next due: ${LocalDate.ofEpochDay(nextEpochDay).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))}",
                         modifier = Modifier.padding(start = 8.dp),

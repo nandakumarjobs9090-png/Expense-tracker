@@ -36,7 +36,7 @@ fun BarChart(
     barColor: Color = MaterialTheme.colorScheme.primary,
     barColors: List<Color>? = null,
     averageLine: Double? = null,
-    averageColor: Color = Color(0xFF34C759),
+    averageColor: Color = Color(0xFF46B07E),
     labelEvery: Int = 1,
     maxLabel: String? = null,
 ) {
