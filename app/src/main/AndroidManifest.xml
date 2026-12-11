@@ -44,7 +44,7 @@
             android:taskAffinity=""
             android:excludeFromRecents="true"
             android:launchMode="singleInstance"
-            android:windowSoftInputMode="adjustResize|stateVisible"
+            android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.InNOut.QuickAdd" />
 
         <activity

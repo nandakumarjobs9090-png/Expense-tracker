@@ -73,7 +73,11 @@ class ShareEntryActivity : FragmentActivity() {
                 putExtra(QuickAddActivity.EXTRA_PREFILL_AMOUNT, parsed.amount)
                 putExtra(QuickAddActivity.EXTRA_PREFILL_TITLE, parsed.title)
                 putExtra(QuickAddActivity.EXTRA_PREFILL_TYPE, parsed.type.key)
+                parsed.paymentMethod?.let { putExtra(QuickAddActivity.EXTRA_PREFILL_PAYMENT_METHOD, it.key) }
+                parsed.cardLast4?.let { putExtra(QuickAddActivity.EXTRA_CARD_LAST4, it) }
+                parsed.cardRuleKey?.let { putExtra(QuickAddActivity.EXTRA_CARD_RULE_KEY, it) }
                 parsed.categoryId?.let { putExtra(QuickAddActivity.EXTRA_CATEGORY_ID, it) }
+                putExtra(QuickAddActivity.EXTRA_SOURCE_LABEL, "Share")
             }
             startActivity(quickIntent)
         }

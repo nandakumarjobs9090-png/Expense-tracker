@@ -61,6 +61,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.innout.app.MainViewModel
 import com.innout.app.data.AnalyticsCalculator
 import com.innout.app.data.FinanceCategory
+import com.innout.app.data.PaymentMethod
+import com.innout.app.data.PaymentMethodFilter
 import com.innout.app.data.SortOption
 import com.innout.app.data.Transaction
 import com.innout.app.data.TransactionQuery
@@ -69,6 +71,7 @@ import com.innout.app.data.TypeFilter
 import com.innout.app.ui.components.AppIcon
 import com.innout.app.ui.components.CategoryBadge
 import com.innout.app.ui.components.MonthSwitcher
+import com.innout.app.ui.components.PaymentMethodBadge
 import com.innout.app.ui.components.SectionCard
 import com.innout.app.ui.theme.InNOutTheme
 import com.innout.app.ui.theme.parseHexColor
@@ -164,6 +167,13 @@ fun TransactionsScreen(
                     optionLabel = { it.label },
                     onSelect = { choice -> vm.updateFilters { it.copy(type = choice) } },
                 )
+                DropdownChip(
+                    prefix = "Card",
+                    options = PaymentMethodFilter.entries,
+                    selected = filters.paymentMethod,
+                    optionLabel = { it.label },
+                    onSelect = { choice -> vm.updateFilters { it.copy(paymentMethod = choice) } },
+                )
                 val shown = filterCategories.count { it.id !in filters.excludedCategoryIds }
                 AssistChip(
                     onClick = { showCategorySheet = true },
@@ -245,8 +255,11 @@ fun TransactionsScreen(
             onDismissRequest = { selectedForAction = null },
             title = { Text(tx.title) },
             text = {
+                val methodInfo = if (tx.paymentMethod != PaymentMethod.UNSPECIFIED) {
+                    " · ${tx.paymentMethod.displayName}"
+                } else ""
                 Text(
-                    "${catalog.category(tx.categoryId).displayName} · ${Money.format(tx.amount, currency)}",
+                    "${catalog.category(tx.categoryId).displayName}$methodInfo · ${Money.format(tx.amount, currency)}",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             },
@@ -354,8 +367,19 @@ private fun TransactionRow(transaction: Transaction, category: FinanceCategory, 
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
-            Text(transaction.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(modifier = Modifier.padding(start = 12.dp).weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    transaction.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (transaction.paymentMethod != PaymentMethod.UNSPECIFIED) {
+                    PaymentMethodBadge(transaction.paymentMethod, transaction.cardLast4)
+                }
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 AppIcon(category.iconKey, modifier = Modifier.size(13.dp), tint = parseHexColor(category.colorHex))
                 Text(

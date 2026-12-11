@@ -37,6 +37,12 @@ data class AnalyticsState(
     val year: Int,
     val totalSpent: Double,
     val totalIncome: Double,
+    val debitSpent: Double = 0.0,
+    val creditSpent: Double = 0.0,
+    val unspecifiedSpent: Double = 0.0,
+    val debitCount: Int = 0,
+    val creditCount: Int = 0,
+    val unspecifiedCount: Int = 0,
     val spendingByCategory: Map<String, Double>,
     val incomeByCategory: Map<String, Double>,
     val dailySpending: List<DailySpending>,
@@ -103,6 +109,12 @@ object AnalyticsCalculator {
 
         val totalSpent = expenses.sumOf { it.amount }
         val totalIncome = incomes.sumOf { it.amount }
+        val debitExpenses = expenses.filter { it.paymentMethod == PaymentMethod.DEBIT_CARD }
+        val creditExpenses = expenses.filter { it.paymentMethod == PaymentMethod.CREDIT_CARD }
+        val unspecifiedExpenses = expenses.filter { it.paymentMethod == PaymentMethod.UNSPECIFIED }
+        val debitSpent = debitExpenses.sumOf { it.amount }
+        val creditSpent = creditExpenses.sumOf { it.amount }
+        val unspecifiedSpent = unspecifiedExpenses.sumOf { it.amount }
         val spendingByCategory = totalsByCategory(expenses)
         val incomeByCategory = totalsByCategory(incomes)
         val biggest = spendingByCategory.maxByOrNull { it.value }?.let { it.key to it.value }
@@ -176,6 +188,12 @@ object AnalyticsCalculator {
             year = year,
             totalSpent = totalSpent,
             totalIncome = totalIncome,
+            debitSpent = debitSpent,
+            creditSpent = creditSpent,
+            unspecifiedSpent = unspecifiedSpent,
+            debitCount = debitExpenses.size,
+            creditCount = creditExpenses.size,
+            unspecifiedCount = unspecifiedExpenses.size,
             spendingByCategory = spendingByCategory,
             incomeByCategory = incomeByCategory,
             dailySpending = daily,

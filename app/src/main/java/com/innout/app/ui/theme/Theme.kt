@@ -15,30 +15,31 @@ import androidx.compose.ui.unit.sp
 import com.innout.app.data.AppTheme
 import com.innout.app.data.Tone
 
-// Website design tokens (in-n-out-tracker.web.app)
-private val ForestDeep = Color(0xFF0F2E22)
-private val ForestHeroDark = Color(0xFF122C20)
-private val ForestTrack = Color(0xFF1B3A2B)
-private val ForestBorder = Color(0xFF1F4634)
-private val ForestBorderDark = Color(0xFF2F5A45)
+// Island & Website design tokens
+private val ForestDeep = Color(0xFF0A0D0C)
+private val ForestHeroDark = Color(0xFF101513)
+private val ForestTrack = Color(0xFF1C2320)
+private val ForestBorder = Color(0xFF232B27)
+private val ForestBorderDark = Color(0xFF28332D)
 private val EmeraldPrimary = Color(0xFF0A6B43)
 private val LimeAccent = Color(0xFFB8F27C)
 
-private val LightBg = Color(0xFFF5F7F3)
-private val LightPanel = Color(0xFFE9F0EA)
-private val LightLine = Color(0xFFDDE5DF)
+private val LightBg = Color(0xFFF3F6F4)
+private val LightPanel = Color(0xFFE7EDE9)
+private val LightLine = Color(0xFFDCE4DF)
 private val LightMuted = Color(0xFF5A6B62)
 private val LightIncome = Color(0xFF12B76A)
 private val LightExpense = Color(0xFFE8483C)
 
-private val DarkBg = Color(0xFF0B1A13)
-private val DarkCard = Color(0xFF112219)
-private val DarkPanel = Color(0xFF183024)
-private val DarkLine = Color(0xFF1E3328)
-private val DarkInk = Color(0xFFEAF3EC)
-private val DarkMuted = Color(0xFF93A89B)
+private val DarkBg = Color(0xFF060807)
+private val DarkCard = Color(0xFF101412)
+private val DarkPanel = Color(0xFF171D1A)
+private val DarkLine = Color(0xFF212924)
+private val DarkInk = Color(0xFFEFF4F0)
+private val DarkMuted = Color(0xFF919D96)
 private val DarkIncome = Color(0xFF3DDC84)
 private val DarkExpense = Color(0xFFFF6B5E)
+private val CreditSky = Color(0xFF60A5FA)
 
 private val LightColors = lightColorScheme(
     primary = EmeraldPrimary,
@@ -162,6 +163,11 @@ data class InNOutColors(
     val heroAccent: Color,
     val heroTrack: Color,
     val heroBorder: Color,
+    val debitCoral: Color = DarkExpense,
+    val creditBlue: Color = CreditSky,
+    val islandBg: Color = Color(0xFF0A0C0E),
+    val islandSurface: Color = Color(0xFF15181C),
+    val islandBorder: Color = Color(0xFF252A30),
 ) {
     fun tone(tone: Tone): Color = when (tone) {
         Tone.GREEN -> green

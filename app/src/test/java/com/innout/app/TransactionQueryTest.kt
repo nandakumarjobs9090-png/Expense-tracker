@@ -1,5 +1,7 @@
 package com.innout.app
 
+import com.innout.app.data.PaymentMethod
+import com.innout.app.data.PaymentMethodFilter
 import com.innout.app.data.SortOption
 import com.innout.app.data.Transaction
 import com.innout.app.data.TransactionFilters
@@ -22,6 +24,7 @@ class TransactionQueryTest {
         category: String = "builtin-food",
         type: TransactionType = TransactionType.EXPENSE,
         notes: String? = null,
+        paymentMethod: PaymentMethod = PaymentMethod.UNSPECIFIED,
     ) = Transaction(
         id = id,
         title = title,
@@ -30,12 +33,13 @@ class TransactionQueryTest {
         categoryId = category,
         type = type,
         notes = notes,
+        paymentMethod = paymentMethod,
     )
 
     private val march = YearMonth.of(2026, 3)
     private val sample = listOf(
-        tx("coffee", LocalDate.of(2026, 3, 2), 4.5, "Coffee beans", notes = "for the office"),
-        tx("rent", LocalDate.of(2026, 3, 1), 900.0, "March rent", "builtin-rent"),
+        tx("coffee", LocalDate.of(2026, 3, 2), 4.5, "Coffee beans", notes = "for the office", paymentMethod = PaymentMethod.DEBIT_CARD),
+        tx("rent", LocalDate.of(2026, 3, 1), 900.0, "March rent", "builtin-rent", paymentMethod = PaymentMethod.CREDIT_CARD),
         tx("salary", LocalDate.of(2026, 3, 5), 2000.0, "Salary", "builtin-others", TransactionType.INCOME),
         tx("old", LocalDate.of(2026, 2, 27), 10.0, "February thing"),
     )
@@ -78,5 +82,12 @@ class TransactionQueryTest {
     @Test
     fun netCountsIncomePositiveAndExpensesNegative() {
         assertEquals(2000.0 - 900.0 - 4.5, TransactionQuery.net(sample.take(3)), 0.001)
+    }
+
+    @Test
+    fun paymentMethodFilterSeparatesDebitAndCredit() {
+        assertEquals(listOf("coffee"), ids(TransactionFilters(month = march, paymentMethod = PaymentMethodFilter.DEBIT_CARD)))
+        assertEquals(listOf("rent"), ids(TransactionFilters(month = march, paymentMethod = PaymentMethodFilter.CREDIT_CARD)))
+        assertEquals(listOf("salary"), ids(TransactionFilters(month = march, paymentMethod = PaymentMethodFilter.OTHER)))
     }
 }

@@ -39,6 +39,8 @@ object Backup {
                     put("type", t.type.key)
                     put("categoryID", t.categoryId)
                     if (t.notes != null) put("notes", t.notes)
+                    if (t.paymentMethod != PaymentMethod.UNSPECIFIED) put("paymentMethod", t.paymentMethod.key)
+                    if (t.cardLast4 != null) put("cardLast4", t.cardLast4)
                 })
             }
         }
@@ -83,6 +85,8 @@ object Backup {
             categoryId = categoryId,
             type = TransactionType.fromKey(string("type")),
             notes = string("notes")?.takeIf { it.isNotEmpty() },
+            paymentMethod = PaymentMethod.fromKey(string("paymentMethod")),
+            cardLast4 = string("cardLast4")?.takeIf { it.isNotEmpty() },
         )
     }
 

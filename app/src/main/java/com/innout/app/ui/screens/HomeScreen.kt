@@ -14,15 +14,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -39,6 +43,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -55,8 +60,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -66,13 +74,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.innout.app.MainViewModel
+import com.innout.app.capture.CapturedTransactionDispatcher
 import com.innout.app.data.ForecastCalculator
+import com.innout.app.data.PaymentMethod
 import com.innout.app.data.SavingsGoal
 import com.innout.app.data.Transaction
 import com.innout.app.data.TransactionType
 import com.innout.app.ui.components.BarChart
 import com.innout.app.ui.components.CategoryBadge
 import com.innout.app.ui.components.EmptyNote
+import com.innout.app.ui.components.PaymentMethodBadge
 import com.innout.app.ui.components.SectionCard
 import com.innout.app.ui.theme.InNOutTheme
 import com.innout.app.ui.theme.parseHexColor
@@ -103,6 +114,9 @@ fun HomeScreen(
     val savingsGoals by vm.savingsGoals.collectAsStateWithLifecycle()
     val catalog by vm.catalog.collectAsStateWithLifecycle()
     val currency by vm.currency.collectAsStateWithLifecycle()
+    val showCardBreakdown by vm.showCardBreakdownOnHome.collectAsStateWithLifecycle()
+    val pendingSmsCaptures by vm.pendingSmsCaptures.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     var showRecent by rememberSaveable { mutableStateOf(true) }
     var editingGoal by remember { mutableStateOf<SavingsGoal?>(null) }
     var creatingGoal by remember { mutableStateOf(false) }
@@ -155,23 +169,88 @@ fun HomeScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            // ---- hero card: spent this month + income/net/budget ----
+            // ---- pending SMS card classification island pill ("Review later · N to review") ----
+            if (pendingSmsCaptures.isNotEmpty()) {
+                val firstPending = pendingSmsCaptures.first()
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = colors.islandBg,
+                    border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.55f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(50))
+                        .clickable {
+                            runCatching {
+                                context.startActivity(
+                                    CapturedTransactionDispatcher.buildQuickAddIntent(context, firstPending)
+                                )
+                            }
+                        },
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(26.dp)
+                                .background(Color(0xFF2B210E), CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                Icons.Filled.CreditCard,
+                                contentDescription = null,
+                                tint = Color(0xFFF59E0B),
+                                modifier = Modifier.size(14.dp),
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "${pendingSmsCaptures.size} SMS to review · Debit or Credit?",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = Color(0xFFF3F6F8),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = "${firstPending.title} · ${Money.format(firstPending.amount, currency)} — tap to classify & learn",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color(0xFF939CA6),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Text(
+                            text = "Review",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFFF59E0B),
+                        )
+                    }
+                }
+            }
+
+            // ---- hero island card: spent this month + debit/credit split + income/net/budget ----
             val netAccent = if (analytics.netCashflow >= 0) colors.heroAccent else Color(0xFFFF6B5E)
             val overBudget = analytics.budget > 0 && analytics.totalSpent > analytics.budget
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = colors.heroCard),
-                border = BorderStroke(1.dp, colors.heroBorder),
+                shape = RoundedCornerShape(28.dp),
+                colors = CardDefaults.cardColors(containerColor = colors.islandBg),
+                border = BorderStroke(1.dp, colors.islandBorder),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             ) {
                 Column(
                     modifier = Modifier.padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    Column(
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Text(
                             text = "SPENT THIS MONTH",
@@ -179,16 +258,126 @@ fun HomeScreen(
                             letterSpacing = 1.sp,
                             color = colors.heroMuted,
                         )
-                        Text(
-                            text = Money.format(analytics.totalSpent, currency),
-                            style = MaterialTheme.typography.displaySmall,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = if (overBudget) Color(0xFFFF6B5E) else colors.heroInk,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(top = 4.dp),
-                        )
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = colors.islandSurface,
+                            border = BorderStroke(1.dp, colors.islandBorder),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .clickable { vm.setShowCardBreakdownOnHome(!showCardBreakdown) },
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Icon(
+                                    imageVector = if (showCardBreakdown) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
+                                    contentDescription = "Toggle Debit and Credit breakdown",
+                                    tint = if (showCardBreakdown) colors.heroAccent else colors.heroMuted,
+                                    modifier = Modifier.size(13.dp),
+                                )
+                                Text(
+                                    text = if (showCardBreakdown) "Debit / Credit" else "Show Cards",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (showCardBreakdown) colors.heroInk else colors.heroMuted,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                        }
                     }
+
+                    Text(
+                        text = Money.format(analytics.totalSpent, currency),
+                        style = TextStyle(
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Black,
+                            fontSize = 36.sp,
+                            letterSpacing = (-1.5).sp,
+                            fontFeatureSettings = "tnum",
+                        ),
+                        color = if (overBudget) Color(0xFFFF6B5E) else colors.heroInk,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    if (showCardBreakdown) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            CardSplitPill(
+                                label = "Debit Card",
+                                amount = Money.format(analytics.debitSpent, currency),
+                                count = analytics.debitCount,
+                                dotColor = colors.debitCoral,
+                                containerColor = colors.islandSurface,
+                                borderColor = colors.islandBorder,
+                                inkColor = colors.heroInk,
+                                mutedColor = colors.heroMuted,
+                                modifier = Modifier.weight(1f),
+                            )
+                            CardSplitPill(
+                                label = "Credit Card",
+                                amount = Money.format(analytics.creditSpent, currency),
+                                count = analytics.creditCount,
+                                dotColor = colors.creditBlue,
+                                containerColor = colors.islandSurface,
+                                borderColor = colors.islandBorder,
+                                inkColor = colors.heroInk,
+                                mutedColor = colors.heroMuted,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        if (analytics.totalSpent > 0.0) {
+                            val debitFraction = (analytics.debitSpent / analytics.totalSpent).toFloat().coerceIn(0f, 1f)
+                            val creditFraction = (analytics.creditSpent / analytics.totalSpent).toFloat().coerceIn(0f, 1f)
+                            val otherFraction = (1f - debitFraction - creditFraction).coerceAtLeast(0f)
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(6.dp)
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .background(colors.heroTrack),
+                                ) {
+                                    if (debitFraction > 0f) {
+                                        Box(
+                                            Modifier
+                                                .weight(debitFraction)
+                                                .height(6.dp)
+                                                .background(colors.debitCoral),
+                                        )
+                                    }
+                                    if (creditFraction > 0f) {
+                                        Box(
+                                            Modifier
+                                                .weight(creditFraction)
+                                                .height(6.dp)
+                                                .background(colors.creditBlue),
+                                        )
+                                    }
+                                    if (otherFraction > 0f) {
+                                        Box(
+                                            Modifier
+                                                .weight(otherFraction)
+                                                .height(6.dp)
+                                                .background(Color(0xFF4B5563)),
+                                        )
+                                    }
+                                }
+                                if (analytics.unspecifiedSpent > 0.0) {
+                                    Text(
+                                        text = "Other / unassigned: ${Money.format(analytics.unspecifiedSpent, currency)}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.heroMuted,
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         HeroMetric("Income", Money.format(analytics.totalIncome, currency), Color(0xFF3DDC84), colors.heroMuted, Modifier.weight(1f))
                         Box(Modifier.width(1.dp).height(28.dp).background(colors.heroTrack))
@@ -633,6 +822,62 @@ private fun Metric(title: String, value: String, color: Color, modifier: Modifie
 }
 
 @Composable
+private fun CardSplitPill(
+    label: String,
+    amount: String,
+    count: Int,
+    dotColor: Color,
+    containerColor: Color,
+    borderColor: Color,
+    inkColor: Color,
+    mutedColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(16.dp),
+        color = containerColor,
+        border = BorderStroke(1.dp, borderColor),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .background(dotColor, CircleShape),
+                )
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = mutedColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Text(
+                text = amount,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = inkColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = "$count txn${if (count == 1) "" else "s"}",
+                style = MaterialTheme.typography.labelSmall,
+                color = mutedColor,
+            )
+        }
+    }
+}
+
+@Composable
 private fun HeroMetric(title: String, value: String, color: Color, labelColor: Color, modifier: Modifier = Modifier) {
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(title, style = MaterialTheme.typography.labelMedium, color = labelColor)
@@ -662,8 +907,20 @@ private fun RecentRow(transaction: Transaction, vm: MainViewModel, currency: Str
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CategoryBadge(category, size = 28.dp)
-        Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
-            Text(transaction.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(modifier = Modifier.padding(start = 12.dp).weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    transaction.title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (transaction.paymentMethod != PaymentMethod.UNSPECIFIED) {
+                    PaymentMethodBadge(transaction.paymentMethod, transaction.cardLast4)
+                }
+            }
             Text(
                 Instant.ofEpochMilli(transaction.dateMillis)
                     .atZone(ZoneId.systemDefault())

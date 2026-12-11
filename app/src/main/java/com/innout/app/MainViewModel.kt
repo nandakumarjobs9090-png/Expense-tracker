@@ -13,6 +13,8 @@ import com.innout.app.data.AutoBackupSchedule
 import com.innout.app.data.CategoryBudget
 import com.innout.app.data.CategoryCatalog
 import com.innout.app.data.InNOutRepository
+import com.innout.app.data.PaymentMethod
+import com.innout.app.data.PendingSmsCapture
 import com.innout.app.data.RecurringTransaction
 import com.innout.app.data.SavingsGoal
 import com.innout.app.data.Transaction
@@ -67,10 +69,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val dailyReminderHour: StateFlow<Int> = settings.dailyReminderHour
     val dailyReminderMinute: StateFlow<Int> = settings.dailyReminderMinute
     val learnedCategoryRules: StateFlow<Map<String, String>> = settings.learnedCategoryRules
+    val learnedPaymentMethodRules: StateFlow<Map<String, String>> = settings.learnedPaymentMethodRules
+    val pendingSmsCaptures: StateFlow<List<PendingSmsCapture>> = settings.pendingSmsCaptures
     val favouriteCategoryIds: StateFlow<List<String>> = settings.favouriteCategoryIds
     val quickAmounts: StateFlow<List<Double>> = settings.quickAmounts
     val autoCaptureNotificationsEnabled: StateFlow<Boolean> = settings.autoCaptureNotificationsEnabled
     val autoCaptureSmsEnabled: StateFlow<Boolean> = settings.autoCaptureSmsEnabled
+    val showCardBreakdownOnHome: StateFlow<Boolean> = settings.showCardBreakdownOnHome
+    val promptUnknownCardFromSms: StateFlow<Boolean> = settings.promptUnknownCardFromSms
 
     val catalog: StateFlow<CategoryCatalog> = settings.catalog
     val currency: StateFlow<String> = settings.currency
@@ -216,10 +222,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setAutoCaptureNotificationsEnabled(enabled: Boolean) = settings.setAutoCaptureNotificationsEnabled(enabled)
     fun setAutoCaptureSmsEnabled(enabled: Boolean) = settings.setAutoCaptureSmsEnabled(enabled)
+    fun setShowCardBreakdownOnHome(show: Boolean) = settings.setShowCardBreakdownOnHome(show)
+    fun setPromptUnknownCardFromSms(enabled: Boolean) = settings.setPromptUnknownCardFromSms(enabled)
     fun setQuickAmounts(amounts: List<Double>) = settings.setQuickAmounts(amounts)
     fun removeLearnedRule(keyword: String) =
         settings.setLearnedCategoryRules(settings.learnedCategoryRules.value - keyword)
     fun clearLearnedRules() = settings.setLearnedCategoryRules(emptyMap())
+    fun removeLearnedPaymentRule(ruleKey: String) =
+        settings.setLearnedPaymentMethodRules(settings.learnedPaymentMethodRules.value - ruleKey)
+    fun clearLearnedPaymentRules() = settings.setLearnedPaymentMethodRules(emptyMap())
+    fun dismissPendingSmsCapture(id: String) = settings.removePendingSmsCapture(id)
 
     // ---- settings ----
 

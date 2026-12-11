@@ -13,8 +13,11 @@ import androidx.core.content.ContextCompat
 import com.innout.app.MainActivity
 import com.innout.app.QuickAddActivity
 import com.innout.app.R
+import com.innout.app.capture.CapturedTransactionDispatcher
 import com.innout.app.data.BudgetAlert
 import com.innout.app.data.BudgetAlertLevel
+import com.innout.app.data.PaymentMethod
+import com.innout.app.data.PendingSmsCapture
 import com.innout.app.data.Transaction
 import com.innout.app.util.Money
 
@@ -22,6 +25,8 @@ object NotificationHelper {
 
     private const val CHANNEL_ID = "innout_alerts"
     private const val CHANNEL_NAME = "Budgets, Recurring & Reminders"
+    private const val PROMPT_CHANNEL_ID = "innout_sms_prompt"
+    private const val PROMPT_CHANNEL_NAME = "Card Classification Prompts"
     private const val DAILY_REMINDER_ID = 2001
 
     private fun canPost(context: Context): Boolean =
@@ -35,6 +40,17 @@ object NotificationHelper {
             CHANNEL_ID,
             CHANNEL_NAME,
             NotificationManager.IMPORTANCE_DEFAULT,
+        )
+        mgr.createNotificationChannel(channel)
+        return mgr
+    }
+
+    private fun promptManager(context: Context): NotificationManager? {
+        val mgr = context.getSystemService(NotificationManager::class.java) ?: return null
+        val channel = NotificationChannel(
+            PROMPT_CHANNEL_ID,
+            PROMPT_CHANNEL_NAME,
+            NotificationManager.IMPORTANCE_HIGH,
         )
         mgr.createNotificationChannel(channel)
         return mgr
@@ -133,14 +149,53 @@ object NotificationHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
+        val methodTag = if (tx.paymentMethod != PaymentMethod.UNSPECIFIED) {
+            " · ${tx.paymentMethod.displayName}"
+        } else ""
+
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_shortcut_add)
-            .setContentTitle("Captured from $sourceLabel · $categoryName")
+            .setContentTitle("Captured from $sourceLabel · $categoryName$methodTag")
             .setContentText("${tx.title} · ${Money.format(tx.amount, currencyCode)} (tap to edit or undo)")
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
             .build()
 
         mgr.notify(tx.id.hashCode(), notification)
+    }
+
+    fun postNeedsCardClassification(
+        context: Context,
+        capture: PendingSmsCapture,
+        categoryName: String,
+        currencyCode: String,
+    ) {
+        if (!canPost(context)) return
+        val mgr = promptManager(context) ?: return
+
+        val promptIntent = CapturedTransactionDispatcher.buildQuickAddIntent(context, capture)
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            capture.id.hashCode(),
+            promptIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+        val cardHint = capture.cardLast4?.let { "Card ••$it" } ?: "Debit or Credit Card?"
+        val notification = NotificationCompat.Builder(context, PROMPT_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_shortcut_add)
+            .setContentTitle("$cardHint · ${Money.format(capture.amount, currencyCode)}")
+            .setContentText("${capture.title} ($categoryName) from ${capture.sourceLabel} — tap to confirm")
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setContentIntent(pendingIntent)
+            .build()
+
+        mgr.notify(capture.id.hashCode(), notification)
+    }
+
+    fun cancelPendingCaptureNotification(context: Context, captureId: String?) {
+        if (captureId.isNullOrBlank()) return
+        context.getSystemService(NotificationManager::class.java)?.cancel(captureId.hashCode())
     }
 }

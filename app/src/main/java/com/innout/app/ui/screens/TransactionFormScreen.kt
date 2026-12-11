@@ -61,6 +61,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.innout.app.MainViewModel
+import com.innout.app.data.PaymentMethod
 import com.innout.app.data.Transaction
 import com.innout.app.data.TransactionType
 import com.innout.app.smart.AutoCategorizer
@@ -104,6 +105,9 @@ fun TransactionFormScreen(
         mutableStateOf(existing?.categoryId ?: catalog.preferredCategoryId(defaultCategory))
     }
     var categoryManuallySelected by rememberSaveable { mutableStateOf(existing != null) }
+    var paymentMethodKey by rememberSaveable {
+        mutableStateOf(existing?.paymentMethod?.key ?: PaymentMethod.UNSPECIFIED.key)
+    }
     val initialZdt = remember(existing?.id) {
         existing?.let { Instant.ofEpochMilli(it.dateMillis).atZone(ZoneId.systemDefault()) }
             ?: Instant.now().atZone(ZoneId.systemDefault())
@@ -160,6 +164,7 @@ fun TransactionFormScreen(
 
     val isEdit = existing != null
     val type = TransactionType.fromKey(typeKey)
+    val paymentMethod = PaymentMethod.fromKey(paymentMethodKey)
     val currencySymbol = remember(currency) {
         runCatching { Currency.getInstance(currency).getSymbol(Locale.getDefault()) }.getOrDefault(currency)
     }
@@ -187,6 +192,8 @@ fun TransactionFormScreen(
                 categoryId = categoryId,
                 type = type,
                 notes = notes.trim().ifEmpty { null },
+                paymentMethod = if (type == TransactionType.EXPENSE) paymentMethod else PaymentMethod.UNSPECIFIED,
+                cardLast4 = existing?.cardLast4,
             )
         )
         vm.notify(if (isEdit) "Transaction updated" else "Transaction added")
@@ -287,6 +294,27 @@ fun TransactionFormScreen(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth(),
                 )
+                if (type == TransactionType.EXPENSE) {
+                    Text(
+                        "Payment source",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    val cardOptions = listOf(
+                        PaymentMethod.DEBIT_CARD,
+                        PaymentMethod.CREDIT_CARD,
+                        PaymentMethod.UNSPECIFIED,
+                    )
+                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                        cardOptions.forEachIndexed { index, option ->
+                            SegmentedButton(
+                                selected = option == paymentMethod,
+                                onClick = { paymentMethodKey = option.key },
+                                shape = SegmentedButtonDefaults.itemShape(index, cardOptions.size),
+                            ) { Text(option.displayName, maxLines = 1) }
+                        }
+                    }
+                }
             }
 
             SectionCard(title = "Category") {

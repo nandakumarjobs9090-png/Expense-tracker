@@ -67,6 +67,7 @@ import com.innout.app.BuildConfig
 import com.innout.app.MainViewModel
 import com.innout.app.data.AppTheme
 import com.innout.app.data.AutoBackupSchedule
+import com.innout.app.data.PaymentMethod
 import com.innout.app.data.availableCurrencies
 import com.innout.app.security.BiometricLock
 import com.innout.app.shake.ShakeSensitivity
@@ -107,9 +108,12 @@ fun SettingsScreen(
     val dailyReminderHour by vm.dailyReminderHour.collectAsStateWithLifecycle()
     val dailyReminderMinute by vm.dailyReminderMinute.collectAsStateWithLifecycle()
     val learnedRules by vm.learnedCategoryRules.collectAsStateWithLifecycle()
+    val learnedPaymentRules by vm.learnedPaymentMethodRules.collectAsStateWithLifecycle()
     val quickAmounts by vm.quickAmounts.collectAsStateWithLifecycle()
     val autoCaptureNotifications by vm.autoCaptureNotificationsEnabled.collectAsStateWithLifecycle()
     val autoCaptureSms by vm.autoCaptureSmsEnabled.collectAsStateWithLifecycle()
+    val showCardBreakdownOnHome by vm.showCardBreakdownOnHome.collectAsStateWithLifecycle()
+    val promptUnknownCardFromSms by vm.promptUnknownCardFromSms.collectAsStateWithLifecycle()
     var confirmReset by rememberSaveable { mutableStateOf(false) }
     var showMissingPermissions by rememberSaveable { mutableStateOf(false) }
     var permissionRefreshTick by remember { mutableIntStateOf(0) }
@@ -119,6 +123,7 @@ fun SettingsScreen(
     var reminderPermissionNote by remember { mutableStateOf<String?>(null) }
     var smsPermissionNote by remember { mutableStateOf<String?>(null) }
     var showLearnedRulesDialog by remember { mutableStateOf(false) }
+    var showLearnedCardRulesDialog by remember { mutableStateOf(false) }
     var showQuickAmountsDialog by remember { mutableStateOf(false) }
 
     val smsPermissionLauncher = rememberLauncherForActivityResult(
@@ -657,6 +662,25 @@ fun SettingsScreen(
                 }
 
                 Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text("Ask for card when SMS is unclear", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            "Show the Island prompt when Debit vs Credit card can't be detected automatically, and learn your choice",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = promptUnknownCardFromSms,
+                        onCheckedChange = vm::setPromptUnknownCardFromSms,
+                    )
+                }
+
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { showQuickAmountsDialog = true },
@@ -687,6 +711,24 @@ fun SettingsScreen(
                         Text("Auto-categorisation rules", style = MaterialTheme.typography.bodyLarge)
                         Text(
                             "${learnedRules.size} learned merchant rule${if (learnedRules.size == 1) "" else "s"}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showLearnedCardRulesDialog = true },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Learned card rules", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            "${learnedPaymentRules.size} learned Debit / Credit rule${if (learnedPaymentRules.size == 1) "" else "s"}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -762,6 +804,25 @@ fun SettingsScreen(
                     options = pickable.map { it.displayName },
                     onSelect = { index -> vm.setDefaultCategory(pickable[index].id) },
                 )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text("Show Debit / Credit split on Home", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            "Break down Spent This Month by Debit Card and Credit Card",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = showCardBreakdownOnHome,
+                        onCheckedChange = vm::setShowCardBreakdownOnHome,
+                    )
+                }
             }
 
             SectionCard(title = "Categories") {
@@ -913,6 +974,63 @@ fun SettingsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showQuickAmountsDialog = false }) { Text("Cancel") }
+            },
+        )
+    }
+
+    if (showLearnedCardRulesDialog) {
+        AlertDialog(
+            onDismissRequest = { showLearnedCardRulesDialog = false },
+            title = { Text("Learned card rules") },
+            text = {
+                if (learnedPaymentRules.isEmpty()) {
+                    Text(
+                        "When an SMS doesn't specify Debit Card or Credit Card, your choice is saved here automatically (e.g. Card ••4417 → Credit Card).",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                } else {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.verticalScroll(rememberScrollState()),
+                    ) {
+                        learnedPaymentRules.entries.sortedBy { it.key }.forEach { (ruleKey, methodKey) ->
+                            val friendlyKey = when {
+                                ruleKey.startsWith("card:") -> "Card ••${ruleKey.removePrefix("card:")}"
+                                ruleKey.startsWith("sender:") -> "Sender: ${ruleKey.removePrefix("sender:").uppercase()}"
+                                ruleKey.startsWith("merchant:") -> "Merchant: ${ruleKey.removePrefix("merchant:")}"
+                                else -> ruleKey
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    "$friendlyKey → ${PaymentMethod.fromKey(methodKey).displayName}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                IconButton(onClick = { vm.removeLearnedPaymentRule(ruleKey) }) {
+                                    Icon(Icons.Filled.Delete, contentDescription = "Delete rule")
+                                }
+                            }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showLearnedCardRulesDialog = false }) { Text("Done") }
+            },
+            dismissButton = {
+                if (learnedPaymentRules.isNotEmpty()) {
+                    TextButton(
+                        onClick = {
+                            vm.clearLearnedPaymentRules()
+                            showLearnedCardRulesDialog = false
+                        },
+                    ) { Text("Clear all", color = MaterialTheme.colorScheme.error) }
+                }
             },
         )
     }

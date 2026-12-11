@@ -14,6 +14,16 @@ enum class TransactionType(val key: String, val displayName: String) {
     }
 }
 
+enum class PaymentMethod(val key: String, val displayName: String, val shortLabel: String) {
+    UNSPECIFIED("unspecified", "Other", "Other"),
+    DEBIT_CARD("debit_card", "Debit Card", "Debit"),
+    CREDIT_CARD("credit_card", "Credit Card", "Credit");
+
+    companion object {
+        fun fromKey(key: String?): PaymentMethod = entries.firstOrNull { it.key == key } ?: UNSPECIFIED
+    }
+}
+
 /** Built-in expense and income categories. */
 enum class BuiltInCategory(
     val key: String,
@@ -89,10 +99,27 @@ data class Transaction(
     val categoryId: String,
     val type: TransactionType,
     val notes: String?,
+    val paymentMethod: PaymentMethod = PaymentMethod.UNSPECIFIED,
+    val cardLast4: String? = null,
 ) {
     val localDate: LocalDate
         get() = Instant.ofEpochMilli(dateMillis).atZone(ZoneId.systemDefault()).toLocalDate()
 }
+
+@Serializable
+data class PendingSmsCapture(
+    val id: String,
+    val amount: Double,
+    val title: String,
+    val typeKey: String,
+    val categoryId: String?,
+    val sender: String?,
+    val rawMessage: String,
+    val cardLast4: String?,
+    val cardRuleKey: String?,
+    val timestampMillis: Long,
+    val sourceLabel: String = "SMS",
+)
 
 data class Currency(val code: String, val symbol: String, val name: String)
 

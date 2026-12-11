@@ -1,6 +1,7 @@
 package com.innout.app
 
 import com.innout.app.data.AnalyticsCalculator
+import com.innout.app.data.PaymentMethod
 import com.innout.app.data.Transaction
 import com.innout.app.data.TransactionType
 import org.junit.Assert.assertEquals
@@ -18,14 +19,16 @@ class AnalyticsTest {
         amount: Double,
         category: String = "builtin-food",
         type: TransactionType = TransactionType.EXPENSE,
+        paymentMethod: PaymentMethod = PaymentMethod.UNSPECIFIED,
     ) = Transaction(
-        id = "${date}-${amount}-${category}-${type}",
+        id = "${date}-${amount}-${category}-${type}-${paymentMethod.key}",
         title = "t",
         amount = amount,
         dateMillis = date.atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
         categoryId = category,
         type = type,
         notes = null,
+        paymentMethod = paymentMethod,
     )
 
     private fun compute(
@@ -46,13 +49,16 @@ class AnalyticsTest {
     fun totalsOnlyCountTheSelectedMonth() {
         val state = compute(
             listOf(
-                tx(LocalDate.of(2026, 3, 2), 40.0),
-                tx(LocalDate.of(2026, 3, 9), 60.0, "builtin-rent"),
+                tx(LocalDate.of(2026, 3, 2), 40.0, paymentMethod = PaymentMethod.DEBIT_CARD),
+                tx(LocalDate.of(2026, 3, 9), 60.0, "builtin-rent", paymentMethod = PaymentMethod.CREDIT_CARD),
                 tx(LocalDate.of(2026, 3, 10), 500.0, type = TransactionType.INCOME),
-                tx(LocalDate.of(2026, 2, 28), 999.0),
+                tx(LocalDate.of(2026, 2, 28), 999.0, paymentMethod = PaymentMethod.DEBIT_CARD),
             )
         )
         assertEquals(100.0, state.totalSpent, 0.001)
+        assertEquals(40.0, state.debitSpent, 0.001)
+        assertEquals(60.0, state.creditSpent, 0.001)
+        assertEquals(0.0, state.unspecifiedSpent, 0.001)
         assertEquals(500.0, state.totalIncome, 0.001)
         assertEquals(400.0, state.netCashflow, 0.001)
         assertEquals("builtin-rent", state.biggestExpenseCategory?.first)

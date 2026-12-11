@@ -2,6 +2,7 @@ package com.innout.app
 
 import com.innout.app.data.BuiltInCategory
 import com.innout.app.data.CategoryCatalog
+import com.innout.app.data.PaymentMethod
 import com.innout.app.data.TransactionType
 import com.innout.app.smart.TransactionTextParser
 import org.junit.Assert.assertEquals
@@ -79,5 +80,48 @@ class TransactionTextParserTest {
         assertEquals(92.50, parsed!!.amount, 0.001)
         assertEquals("Fresh Mart Supermarket", parsed.title)
         assertEquals(BuiltInCategory.FOOD.categoryId, parsed.categoryId)
+    }
+
+    @Test
+    fun detectsExplicitDebitAndCreditCardSms() {
+        val credit = TransactionTextParser.parseNotificationOrSms(
+            text = "Spent Rs. 1,250.00 on HDFC Credit Card XX8841 at Amazon. Avl limit Rs. 45,000.",
+            catalog = catalog,
+        )
+        assertNotNull(credit)
+        assertEquals(PaymentMethod.CREDIT_CARD, credit!!.paymentMethod)
+        assertEquals("8841", credit.cardLast4)
+        assertEquals("card:8841", credit.cardRuleKey)
+
+        val debit = TransactionTextParser.parseNotificationOrSms(
+            text = "Rs. 450 debited using Debit Card XX3310 at Shell Petrol.",
+            catalog = catalog,
+        )
+        assertNotNull(debit)
+        assertEquals(PaymentMethod.DEBIT_CARD, debit!!.paymentMethod)
+        assertEquals("3310", debit.cardLast4)
+    }
+
+    @Test
+    fun unknownCardReturnsNullUntilLearned() {
+        val sms = "$42.80 debited from a/c ..4417 at Blue Bottle Coffee on 05-Dec."
+        val initial = TransactionTextParser.parseNotificationOrSms(
+            text = sms,
+            sender = "Chase",
+            catalog = catalog,
+        )
+        assertNotNull(initial)
+        assertNull(initial!!.paymentMethod)
+        assertEquals("4417", initial.cardLast4)
+        assertEquals("card:4417", initial.cardRuleKey)
+
+        val afterLearning = TransactionTextParser.parseNotificationOrSms(
+            text = sms,
+            sender = "Chase",
+            learnedPaymentRules = mapOf("card:4417" to PaymentMethod.CREDIT_CARD.key),
+            catalog = catalog,
+        )
+        assertNotNull(afterLearning)
+        assertEquals(PaymentMethod.CREDIT_CARD, afterLearning!!.paymentMethod)
     }
 }

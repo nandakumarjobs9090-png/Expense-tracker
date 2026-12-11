@@ -24,6 +24,8 @@ data class TransactionEntity(
     val categoryId: String,
     val type: String,
     val notes: String?,
+    val paymentMethod: String = PaymentMethod.UNSPECIFIED.key,
+    val cardLast4: String? = null,
 )
 
 /** One overall budget per month; [monthKey] looks like "03-2026" (see AnalyticsCalculator.budgetKey). */
@@ -174,7 +176,7 @@ interface InNOutDao {
         RecurringTransactionEntity::class,
         SavingsGoalEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class InNOutDatabase : RoomDatabase() {
@@ -231,13 +233,24 @@ abstract class InNOutDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE `transactions` ADD COLUMN `paymentMethod` TEXT NOT NULL DEFAULT 'unspecified'"
+                )
+                db.execSQL(
+                    "ALTER TABLE `transactions` ADD COLUMN `cardLast4` TEXT"
+                )
+            }
+        }
+
         fun get(context: Context): InNOutDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext,
                     InNOutDatabase::class.java,
                     "innout.db",
-                ).addMigrations(MIGRATION_1_2).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { instance = it }
             }
     }
 }
@@ -250,6 +263,8 @@ fun TransactionEntity.toDomain() = Transaction(
     categoryId = categoryId,
     type = TransactionType.fromKey(type),
     notes = notes,
+    paymentMethod = PaymentMethod.fromKey(paymentMethod),
+    cardLast4 = cardLast4,
 )
 
 fun Transaction.toEntity() = TransactionEntity(
@@ -260,6 +275,8 @@ fun Transaction.toEntity() = TransactionEntity(
     categoryId = categoryId,
     type = type.key,
     notes = notes,
+    paymentMethod = paymentMethod.key,
+    cardLast4 = cardLast4,
 )
 
 fun CategoryBudgetEntity.toDomain() = CategoryBudget(

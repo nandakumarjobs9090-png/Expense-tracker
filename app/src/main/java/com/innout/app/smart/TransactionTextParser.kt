@@ -1,6 +1,7 @@
 package com.innout.app.smart
 
 import com.innout.app.data.CategoryCatalog
+import com.innout.app.data.PaymentMethod
 import com.innout.app.data.TransactionType
 
 data class ParsedTransactionInput(
@@ -8,6 +9,9 @@ data class ParsedTransactionInput(
     val title: String,
     val type: TransactionType,
     val categoryId: String?,
+    val paymentMethod: PaymentMethod? = null,
+    val cardLast4: String? = null,
+    val cardRuleKey: String? = null,
 )
 
 /**
@@ -54,10 +58,35 @@ object TransactionTextParser {
         RegexOption.IGNORE_CASE,
     )
 
+    private val cardLast4ContextualRegex = Regex(
+        """(?:a/c|ac|acct|account|card|ending(?:\s+with|\s+in)?|no\.?|xx+|x{2,}|\*{2,}|\.\.)\s*[-:.#xX*]*\s*(\d{4})\b""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    private val maskedDigitsRegex = Regex("""(?:[xX*•]{2,}|\.{2,})(\d{4})\b""")
+
+    private val explicitCreditCardPatterns = listOf(
+        Regex("""\bcredit\s*card\b""", RegexOption.IGNORE_CASE),
+        Regex("""\bcr\.?\s*card\b""", RegexOption.IGNORE_CASE),
+        Regex("""\b(?:cc)\s*(?:xx|\*\*|x*\d{4}|ending|spent|txn|limit)\b""", RegexOption.IGNORE_CASE),
+        Regex("""\b(?:avl|available)\.?\s*(?:cr\.?\s*)?(?:credit\s*)?limit\b""", RegexOption.IGNORE_CASE),
+        Regex("""\bcredit\s*limit\b""", RegexOption.IGNORE_CASE),
+        Regex("""\b(?:amex|american\s*express|diners\s*club|sbi\s*card|rupay\s*credit)\b""", RegexOption.IGNORE_CASE),
+    )
+
+    private val explicitDebitCardPatterns = listOf(
+        Regex("""\bdebit\s*card\b""", RegexOption.IGNORE_CASE),
+        Regex("""\bdr\.?\s*card\b""", RegexOption.IGNORE_CASE),
+        Regex("""\batm\s*(?:card|withdrawal|wdl)\b""", RegexOption.IGNORE_CASE),
+        Regex("""\bdebit\s*cum\s*atm\b""", RegexOption.IGNORE_CASE),
+        Regex("""\bdebited\s+(?:via|through|using)\s+debit\b""", RegexOption.IGNORE_CASE),
+    )
+
     fun parseNotificationOrSms(
         text: String,
         sender: String? = null,
         learnedRules: Map<String, String> = emptyMap(),
+        learnedPaymentRules: Map<String, String> = emptyMap(),
         catalog: CategoryCatalog = CategoryCatalog(CategoryCatalog.initialState()),
     ): ParsedTransactionInput? {
         val cleaned = text.trim()
@@ -80,11 +109,25 @@ object TransactionTextParser {
             categoryId?.let { catalog.category(it).displayName } ?: type.displayName
         }
 
+        val cardLast4 = extractCardLast4(cleaned)
+        val cardRuleKey = buildCardRuleKey(cardLast4, sender, merchant)
+        val paymentMethod = detectPaymentMethod(
+            text = cleaned,
+            sender = sender,
+            cardLast4 = cardLast4,
+            cardRuleKey = cardRuleKey,
+            merchant = merchant,
+            learnedPaymentRules = learnedPaymentRules,
+        )
+
         return ParsedTransactionInput(
             amount = amount,
             title = title,
             type = type,
             categoryId = categoryId,
+            paymentMethod = paymentMethod,
+            cardLast4 = cardLast4,
+            cardRuleKey = cardRuleKey,
         )
     }
 
@@ -208,5 +251,53 @@ object TransactionTextParser {
             .toList()
         candidates.firstOrNull()?.let { return it.take(40) }
         return sender?.trim()?.take(30).orEmpty()
+    }
+
+    fun extractCardLast4(text: String): String? {
+        maskedDigitsRegex.find(text)?.groupValues?.getOrNull(1)?.let { return it }
+        cardLast4ContextualRegex.find(text)?.groupValues?.getOrNull(1)?.let { return it }
+        return null
+    }
+
+    fun buildCardRuleKey(cardLast4: String?, sender: String?, merchant: String?): String? {
+        if (!cardLast4.isNullOrBlank()) return "card:$cardLast4"
+        val normalizedSender = sender?.lowercase()?.replace(Regex("[^a-z0-9]"), "").orEmpty()
+        if (normalizedSender.length >= 3 && normalizedSender.any { it.isLetter() }) {
+            return "sender:$normalizedSender"
+        }
+        val merchantKey = merchant?.let { AutoCategorizer.extractMerchantKey(it) }
+        if (!merchantKey.isNullOrBlank()) return "merchant:$merchantKey"
+        return null
+    }
+
+    private fun detectPaymentMethod(
+        text: String,
+        sender: String?,
+        cardLast4: String?,
+        cardRuleKey: String?,
+        merchant: String,
+        learnedPaymentRules: Map<String, String>,
+    ): PaymentMethod? {
+        val combined = listOfNotNull(sender, text).joinToString(" ")
+        val isExplicitCredit = explicitCreditCardPatterns.any { it.containsMatchIn(combined) }
+        val isExplicitDebit = explicitDebitCardPatterns.any { it.containsMatchIn(combined) }
+        if (isExplicitCredit && !isExplicitDebit) return PaymentMethod.CREDIT_CARD
+        if (isExplicitDebit && !isExplicitCredit) return PaymentMethod.DEBIT_CARD
+
+        val candidateKeys = buildList {
+            if (!cardLast4.isNullOrBlank()) add("card:$cardLast4")
+            if (!cardRuleKey.isNullOrBlank()) add(cardRuleKey)
+            val normSender = sender?.lowercase()?.replace(Regex("[^a-z0-9]"), "").orEmpty()
+            if (normSender.length >= 3 && normSender.any { it.isLetter() }) add("sender:$normSender")
+            AutoCategorizer.extractMerchantKey(merchant)?.let { add("merchant:$it") }
+        }.distinct()
+
+        for (key in candidateKeys) {
+            val mapped = learnedPaymentRules[key]?.let { PaymentMethod.fromKey(it) }
+            if (mapped == PaymentMethod.DEBIT_CARD || mapped == PaymentMethod.CREDIT_CARD) {
+                return mapped
+            }
+        }
+        return null
     }
 }

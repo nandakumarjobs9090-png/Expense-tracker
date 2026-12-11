@@ -49,6 +49,12 @@ class SettingsStore(context: Context) {
     private val _maskWidgetAmounts = MutableStateFlow(prefs.getBoolean(KEY_MASK_WIDGET_AMOUNTS, false))
     val maskWidgetAmounts: StateFlow<Boolean> = _maskWidgetAmounts.asStateFlow()
 
+    private val _showCardBreakdownOnHome = MutableStateFlow(prefs.getBoolean(KEY_SHOW_CARD_BREAKDOWN_HOME, true))
+    val showCardBreakdownOnHome: StateFlow<Boolean> = _showCardBreakdownOnHome.asStateFlow()
+
+    private val _promptUnknownCardFromSms = MutableStateFlow(prefs.getBoolean(KEY_PROMPT_UNKNOWN_CARD_SMS, true))
+    val promptUnknownCardFromSms: StateFlow<Boolean> = _promptUnknownCardFromSms.asStateFlow()
+
     private val _autoBackupTreeUri = MutableStateFlow(prefs.getString(KEY_AUTO_BACKUP_URI, null))
     val autoBackupTreeUri: StateFlow<String?> = _autoBackupTreeUri.asStateFlow()
 
@@ -80,6 +86,12 @@ class SettingsStore(context: Context) {
 
     private val _learnedCategoryRules = MutableStateFlow(loadLearnedRules())
     val learnedCategoryRules: StateFlow<Map<String, String>> = _learnedCategoryRules.asStateFlow()
+
+    private val _learnedPaymentMethodRules = MutableStateFlow(loadLearnedPaymentRules())
+    val learnedPaymentMethodRules: StateFlow<Map<String, String>> = _learnedPaymentMethodRules.asStateFlow()
+
+    private val _pendingSmsCaptures = MutableStateFlow(loadPendingSmsCaptures())
+    val pendingSmsCaptures: StateFlow<List<PendingSmsCapture>> = _pendingSmsCaptures.asStateFlow()
 
     private val _favouriteCategoryIds = MutableStateFlow(loadFavouriteIds())
     val favouriteCategoryIds: StateFlow<List<String>> = _favouriteCategoryIds.asStateFlow()
@@ -143,6 +155,16 @@ class SettingsStore(context: Context) {
         prefs.edit().putBoolean(KEY_MASK_WIDGET_AMOUNTS, masked).apply()
     }
 
+    fun setShowCardBreakdownOnHome(show: Boolean) {
+        _showCardBreakdownOnHome.value = show
+        prefs.edit().putBoolean(KEY_SHOW_CARD_BREAKDOWN_HOME, show).apply()
+    }
+
+    fun setPromptUnknownCardFromSms(enabled: Boolean) {
+        _promptUnknownCardFromSms.value = enabled
+        prefs.edit().putBoolean(KEY_PROMPT_UNKNOWN_CARD_SMS, enabled).apply()
+    }
+
     fun setAutoBackupTreeUri(uri: String?) {
         _autoBackupTreeUri.value = uri
         prefs.edit().putString(KEY_AUTO_BACKUP_URI, uri).apply()
@@ -200,6 +222,36 @@ class SettingsStore(context: Context) {
         prefs.edit().putString(KEY_LEARNED_RULES, json.encodeToString(rules)).apply()
     }
 
+    fun setLearnedPaymentMethodRules(rules: Map<String, String>) {
+        _learnedPaymentMethodRules.value = rules
+        prefs.edit().putString(KEY_LEARNED_PAYMENT_RULES, json.encodeToString(rules)).apply()
+    }
+
+    fun learnPaymentMethodRule(ruleKey: String?, method: PaymentMethod) {
+        val cleaned = ruleKey?.trim()?.takeIf { it.isNotEmpty() } ?: return
+        if (method != PaymentMethod.DEBIT_CARD && method != PaymentMethod.CREDIT_CARD) return
+        val updated = _learnedPaymentMethodRules.value + (cleaned to method.key)
+        setLearnedPaymentMethodRules(updated)
+    }
+
+    fun addPendingSmsCapture(capture: PendingSmsCapture) {
+        val current = _pendingSmsCaptures.value.filterNot { it.id == capture.id }
+        val updated = (listOf(capture) + current).take(20)
+        _pendingSmsCaptures.value = updated
+        prefs.edit().putString(KEY_PENDING_SMS_CAPTURES, json.encodeToString(updated)).apply()
+    }
+
+    fun removePendingSmsCapture(id: String) {
+        val updated = _pendingSmsCaptures.value.filterNot { it.id == id }
+        _pendingSmsCaptures.value = updated
+        prefs.edit().putString(KEY_PENDING_SMS_CAPTURES, json.encodeToString(updated)).apply()
+    }
+
+    fun clearPendingSmsCaptures() {
+        _pendingSmsCaptures.value = emptyList()
+        prefs.edit().remove(KEY_PENDING_SMS_CAPTURES).apply()
+    }
+
     fun toggleFavouriteCategory(categoryId: String) {
         val current = _favouriteCategoryIds.value.toMutableList()
         if (categoryId in current) current.remove(categoryId) else current.add(categoryId)
@@ -248,6 +300,8 @@ class SettingsStore(context: Context) {
         _shakeSensitivity.value = ShakeSensitivity.MEDIUM
         _biometricLockEnabled.value = false
         _maskWidgetAmounts.value = false
+        _showCardBreakdownOnHome.value = true
+        _promptUnknownCardFromSms.value = true
         _autoBackupTreeUri.value = null
         _autoBackupSchedule.value = AutoBackupSchedule.OFF
         _lastAutoBackupMillis.value = 0L
@@ -258,6 +312,8 @@ class SettingsStore(context: Context) {
         _dailyReminderHour.value = 20
         _dailyReminderMinute.value = 0
         _learnedCategoryRules.value = emptyMap()
+        _learnedPaymentMethodRules.value = emptyMap()
+        _pendingSmsCaptures.value = emptyList()
         _favouriteCategoryIds.value = emptyList()
         _quickAmounts.value = DEFAULT_QUICK_AMOUNTS
         _lastQuickTransactionId.value = null
@@ -269,6 +325,16 @@ class SettingsStore(context: Context) {
     private fun loadLearnedRules(): Map<String, String> {
         val raw = prefs.getString(KEY_LEARNED_RULES, null) ?: return emptyMap()
         return runCatching { json.decodeFromString<Map<String, String>>(raw) }.getOrDefault(emptyMap())
+    }
+
+    private fun loadLearnedPaymentRules(): Map<String, String> {
+        val raw = prefs.getString(KEY_LEARNED_PAYMENT_RULES, null) ?: return emptyMap()
+        return runCatching { json.decodeFromString<Map<String, String>>(raw) }.getOrDefault(emptyMap())
+    }
+
+    private fun loadPendingSmsCaptures(): List<PendingSmsCapture> {
+        val raw = prefs.getString(KEY_PENDING_SMS_CAPTURES, null) ?: return emptyList()
+        return runCatching { json.decodeFromString<List<PendingSmsCapture>>(raw) }.getOrDefault(emptyList())
     }
 
     private fun loadFavouriteIds(): List<String> {
@@ -300,6 +366,8 @@ class SettingsStore(context: Context) {
         private const val KEY_SHAKE_SENSITIVITY = "shakeSensitivity"
         private const val KEY_BIOMETRIC_LOCK = "biometricLockEnabled"
         private const val KEY_MASK_WIDGET_AMOUNTS = "maskWidgetAmounts"
+        private const val KEY_SHOW_CARD_BREAKDOWN_HOME = "showCardBreakdownOnHome"
+        private const val KEY_PROMPT_UNKNOWN_CARD_SMS = "promptUnknownCardFromSms"
         private const val KEY_AUTO_BACKUP_URI = "autoBackupTreeUri"
         private const val KEY_AUTO_BACKUP_SCHEDULE = "autoBackupSchedule"
         private const val KEY_LAST_AUTO_BACKUP_MILLIS = "lastAutoBackupMillis"
@@ -311,6 +379,8 @@ class SettingsStore(context: Context) {
         private const val KEY_DAILY_REMINDER_MINUTE = "dailyReminderMinute"
         private const val KEY_ALERTED_BUDGET_KEYS = "alertedBudgetKeys"
         private const val KEY_LEARNED_RULES = "learnedCategoryRules"
+        private const val KEY_LEARNED_PAYMENT_RULES = "learnedPaymentMethodRules"
+        private const val KEY_PENDING_SMS_CAPTURES = "pendingSmsCaptures"
         private const val KEY_FAVOURITE_CATEGORIES = "favouriteCategoryIDs"
         private const val KEY_QUICK_AMOUNTS = "quickAmounts"
         private const val KEY_LAST_QUICK_TX_ID = "lastQuickTransactionID"
@@ -347,5 +417,10 @@ class SettingsStore(context: Context) {
             context.applicationContext
                 .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .getBoolean(KEY_MASK_WIDGET_AMOUNTS, false)
+
+        fun readPromptUnknownCardFromSms(context: Context): Boolean =
+            context.applicationContext
+                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .getBoolean(KEY_PROMPT_UNKNOWN_CARD_SMS, true)
     }
 }

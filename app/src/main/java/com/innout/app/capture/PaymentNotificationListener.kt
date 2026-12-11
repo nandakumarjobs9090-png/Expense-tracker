@@ -4,16 +4,12 @@ import android.app.Notification
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import com.innout.app.InNOutApplication
-import com.innout.app.data.BuiltInCategory
 import com.innout.app.data.InNOutRepository
-import com.innout.app.data.Transaction
-import com.innout.app.notifications.NotificationHelper
 import com.innout.app.smart.TransactionTextParser
 import kotlinx.coroutines.launch
-import java.util.UUID
 
 /**
- * Opt-in NotificationListenerService that auto-captures payment & bank notifications when enabled
+ * Opt-in NotificationListenerService that captures payment & bank notifications when enabled
  * in Settings.
  */
 class PaymentNotificationListener : NotificationListenerService() {
@@ -35,12 +31,12 @@ class PaymentNotificationListener : NotificationListenerService() {
         val combined = listOf(title, body).filter { it.isNotBlank() }.joinToString(" ")
         if (combined.isBlank()) return
 
-        val catalog = settings.catalog.value
         val parsed = TransactionTextParser.parseNotificationOrSms(
             text = combined,
             sender = title,
             learnedRules = settings.learnedCategoryRules.value,
-            catalog = catalog,
+            learnedPaymentRules = settings.learnedPaymentMethodRules.value,
+            catalog = settings.catalog.value,
         ) ?: return
 
         val fingerprint = "${parsed.type.key}:${parsed.amount}:${parsed.title.lowercase()}"
@@ -55,29 +51,16 @@ class PaymentNotificationListener : NotificationListenerService() {
             }
         }
 
-        val categoryId = parsed.categoryId
-            ?: catalog.preferredCategoryId(settings.defaultCategoryId.value)
-
-        val tx = Transaction(
-            id = UUID.randomUUID().toString(),
-            title = parsed.title,
-            amount = parsed.amount,
-            dateMillis = now,
-            categoryId = categoryId,
-            type = parsed.type,
-            notes = "Auto-captured from notification",
-        )
-
-        settings.setLastQuickTransactionId(tx.id)
         val appScope = (applicationContext as? InNOutApplication)?.appScope ?: return
         appScope.launch {
-            repo.save(tx)
-            NotificationHelper.postCapturedTransaction(
-                context = applicationContext,
-                tx = tx,
-                categoryName = catalog.category(categoryId).displayName,
-                currencyCode = settings.currency.value,
+            CapturedTransactionDispatcher.handleParsed(
+                context = this@PaymentNotificationListener,
+                repo = repo,
+                parsed = parsed,
+                sender = title.ifBlank { null },
+                rawMessage = body.ifBlank { combined },
                 sourceLabel = "notification",
+                timestampMillis = now,
             )
         }
     }

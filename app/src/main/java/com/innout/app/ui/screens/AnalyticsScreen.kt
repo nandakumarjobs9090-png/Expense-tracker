@@ -164,6 +164,39 @@ private fun OverviewTab(state: AnalyticsState, catalog: CategoryCatalog, currenc
         }
     }
 
+    if (state.totalSpent > 0.0 && (state.debitSpent > 0.0 || state.creditSpent > 0.0)) {
+        SectionCard(title = "Spending by Card") {
+            val entries = listOf(
+                Triple("Debit Card", state.debitSpent, colors.debitCoral),
+                Triple("Credit Card", state.creditSpent, colors.creditBlue),
+                Triple("Other / Unassigned", state.unspecifiedSpent, MaterialTheme.colorScheme.outline),
+            ).filter { it.second > 0.0 }
+
+            entries.forEach { (label, amount, barColor) ->
+                val pct = ((amount / state.totalSpent) * 100).toInt()
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Box(Modifier.size(8.dp).background(barColor, CircleShape))
+                            Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                        }
+                        Text(
+                            "${Money.format(amount, currency)} · $pct%",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                    LinearProgressIndicator(
+                        progress = { (amount / state.totalSpent).toFloat().coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(4.dp)),
+                        color = barColor,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+
     SectionCard(title = "Daily Spending") {
         if (state.dailySpending.isEmpty()) {
             EmptyNote("No data available")
